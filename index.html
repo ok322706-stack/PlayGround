@@ -23,27 +23,70 @@
     <div id="leader" class="char leader"></div>
     <div id="warning" class="warning"></div><div id="log" class="log"></div><button id="pause" class="pause">Ⅱ</button>
   </main>
-  <footer class="bottom"><div class="members" id="members"></div><div class="actions"><button class="action" data-action="move"><strong>A/D</strong>Рухатись</button><button class="action" data-action="scout"><strong>F</strong>Розвідка</button><button class="action" data-action="trade"><strong>T</strong>Контакт</button><button class="action" data-action="rest"><strong>R</strong>Відпочити</button></div><div class="craft"><h3>Запаси загону</h3><div class="slot"><span>Їжа</span><span id="foodCount">18</span></div><div class="slot"><span>Патрони</span><span id="ammoCount">24</span></div><div class="slot"><span>Паливо</span><span id="fuelCount">6</span></div></div></footer>
+  <footer class="bottom"><div class="members" id="members"></div><div class="actions"><button class="action" data-action="move"><strong>A/D</strong>Рухатись</button><button class="action" data-action="scout"><strong>F</strong>Розвідка</button><button class="action" data-action="combat"><strong>SPACE</strong>Бій</button><button class="action" data-action="rest"><strong>R</strong>Відпочити</button></div><div class="craft"><h3>Запаси загону</h3><div class="slot"><span>Їжа</span><span id="foodCount">18</span></div><div class="slot"><span>Патрони</span><span id="ammoCount">24</span></div><div class="slot"><span>Паливо</span><span id="fuelCount">6</span></div></div></footer>
   <div id="modal" class="modal show"><div class="panel"><h1>ЗАЛИШКИ СВІТУ</h1><p>Оберіть сенс вашого загону. Світ уже ослаблений, але не мертвий — й не всі загрози зможуть бути передбачені.</p><div class="goals"><button class="goal" data-goal="Рятування людей">Рятування<br>людей</button><button class="goal" data-goal="Побудова спільноти">Побудова<br>спільноти</button><button class="goal" data-goal="Виживання і свобода">Виживання<br>і свобода</button></div></div></div>
 </div>
 <script>
-const state={day:1,hours:8,health:100,food:72,morale:82,foodStock:18,ammo:24,fuel:6,x:38,goal:null,paused:false,threat:1};
+const state={day:1,hours:8,health:100,food:72,morale:82,foodStock:18,ammo:24,fuel:6,x:38,goal:null,paused:false,ended:false,threat:1,progress:0,reputation:0};
 const world=document.getElementById('world'),leader=document.getElementById('leader'),log=document.getElementById('log'),warning=document.getElementById('warning');
-const keys={};
 const people=[{name:'МАРКО',role:'Лідер',hp:100},{name:'Олена',role:'Лікарка',hp:88},{name:'Тарас',role:'Інженер',hp:76},{name:'Соня',role:'Розвідниця',hp:92}];
 function renderMembers(){document.getElementById('members').innerHTML=people.map((p,i)=>`<div class="member ${i===0?'active':''}"><b>${p.name}</b><i>${p.role} · ${p.hp}%</i></div>`).join('')}
-function addLog(t){const d=document.createElement('div');d.textContent=t;log.prepend(d);while(log.children.length>5)log.lastChild.remove()}
-function update(){document.getElementById('health').style.width=state.health+'%';document.getElementById('food').style.width=state.food+'%';document.getElementById('morale').style.width=state.morale+'%';document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;leader.style.left=state.x+'%';document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00`}
-function alert(t){warning.textContent=t;warning.classList.add('show');setTimeout(()=>warning.classList.remove('show'),2200)}
-function advance(){state.hours+=2;if(state.hours>=24){state.hours=0;state.day++;state.food=Math.max(0,state.food-8);state.foodStock=Math.max(0,state.foodStock-3);state.morale=Math.max(20,state.morale-2);if(Math.random()<.18+state.day*.015){state.threat++;alert('ЗАГРОЗА ЗРОСЛА — ПРОЯВЛЕНО НОВИЙ ТИП ВОРОГА')}}addLog(`Година ${String(state.hours).padStart(2,'0')}:00. Загін змінив позицію.`);update()}
-function move(d){if(state.paused)return;state.x=Math.max(3,Math.min(91,state.x+d));update()}
-function action(kind){if(state.paused||!state.goal)return;if(kind==='move'){return}if(kind==='scout'){advance();const roll=Math.random();if(roll<.45){const e=document.createElement('div');e.className='enemy '+(state.threat>2&&Math.random()<.25?'boss':'');e.style.left=(20+Math.random()*68)+'%';world.appendChild(e);setTimeout(()=>e.remove(),9000);alert(roll<.15?'ПОМИТКА НЕМОЖЛИВА — ЗОМБІ-БРОЙА':'РОЗВІДКА ЗНАШЛА ЗАГРОЗУ')}else if(roll<.75){state.foodStock+=4;addLog('Знайдено 4 одиниці їжі.');}else{state.morale+=5;addLog('Виявлено радіоповідомлення: є нейтральні виживші.')}}if(kind==='trade'){advance();if(state.ammo>=5){state.ammo-=5;state.foodStock+=6;state.morale+=3;addLog('Обмінено патрони на їжу. Встановлено нейтральний контакт.')}else addLog('Недостатньо патронів для торгу.')}if(kind==='rest'){advance();state.health=Math.min(100,state.health+8);state.food=Math.min(100,state.food-5);state.morale=Math.min(100,state.morale+7);addLog('Загін відпочив.')}}
-window.addEventListener('keydown',e=>{if(e.key==='a'||e.key==='A'||e.key==='ArrowLeft')move(-3);if(e.key==='d'||e.key==='D'||e.key==='ArrowRight')move(3);if(e.key==='f'||e.key==='F')action('scout');if(e.key==='t'||e.key==='T')action('trade');if(e.key==='r'||e.key==='R')action('rest')});
+function addLog(t){const d=document.createElement('div');d.textContent=t;log.prepend(d);while(log.children.length>6)log.lastChild.remove()}
+function alert(t){warning.textContent=t;warning.classList.add('show');clearTimeout(alert.timer);alert.timer=setTimeout(()=>warning.classList.remove('show'),2400)}
+function update(){
+  document.getElementById('health').style.width=Math.max(0,state.health)+'%';document.getElementById('food').style.width=Math.max(0,state.food)+'%';document.getElementById('morale').style.width=Math.max(0,state.morale)+'%';
+  document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;
+  leader.style.left=state.x+'%';document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00`;
+  document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'}`;
+}
+function endGame(won,title,text){
+  state.ended=true;state.paused=true;
+  document.getElementById('modal').innerHTML=`<div class="panel"><h1>${title}</h1><p>${text}</p><div class="goals"><button class="goal" id="restart">Нова кампанія</button></div></div>`;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('restart').addEventListener('click',()=>location.reload());
+}
+function checkEnd(){
+  if(state.health<=0||people.every(p=>p.hp<=0)||state.food<=0||state.morale<=0){endGame(false,'ЗАГІН ВПАВ','Ресурси закінчилися, а світ забрав останню надію. Наступний загін може обрати інший шлях.');return true}
+  if(state.progress>=100){endGame(true,'ВАША МЕТА ДОСЯГНУТА',`Після ${state.day} днів загін завершив місію: «${state.goal}». Це не кінець світу — це початок вашого нового світу.`);return true}
+  return false;
+}
+function advance(){
+  if(state.ended)return;state.hours+=3;if(state.hours>=24){state.hours-=24;state.day++;
+    state.food=Math.max(0,state.food-(state.foodStock>0?5:12));state.foodStock=Math.max(0,state.foodStock-2);state.morale=Math.max(0,state.morale-2);
+    if(Math.random()<.15+state.day*.012){state.threat=Math.min(4,state.threat+1);alert('ЗАГРОЗА ЗРОСЛА — ЗІЯВИЛИСЬ НОВІ ПОДІЇ')}
+    const daily=people[Math.floor(Math.random()*people.length)];daily.hp=Math.max(20,daily.hp-2); 
+  }
+  update();checkEnd();
+}
+function move(d){if(state.paused||state.ended)return;state.x=Math.max(3,Math.min(91,state.x+d));update()}
+function createEnemy(type='enemy'){
+  const e=document.createElement('div');e.className=type==='boss'?'enemy boss':'enemy';e.style.left=(18+Math.random()*68)+'%';world.appendChild(e);
+  setTimeout(()=>e.remove(),5000);return e;
+}
+function combat(){
+  if(state.ammo<3){alert('НЕДОСТАТНЬО ПАТРОНІВ');return false}
+  state.ammo-=3;const boss=state.threat>=3&&Math.random()<.3;createEnemy(boss?'boss':'enemy');
+  if(Math.random()<.55+boss?.05:.15){state.health=Math.max(0,state.health-(boss?25:12));people[0].hp=Math.max(0,people[0].hp-(boss?18:8));alert('КОНТАКТ ПІД ВОГНЕМ — ЗАГІН ПОСТРАДАВ')}
+  else{state.progress+=boss?16:9;state.reputation+=3;addLog(boss?'Бос-загрозу нейтралізовано.':'Загрозу відбито.');alert('ЗАГРОЗА НЕЙТРАЛІЗОВАНА')}
+}
+function action(kind){
+  if(state.paused||state.ended||!state.goal)return;
+  if(kind==='scout'){advance();const roll=Math.random();
+    if(roll<.42){createEnemy(state.threat>2&&Math.random()<.3?'boss':'enemy');alert('РОЗВІДКА ВИЯВИЛА ВОРОГА');addLog('У секторі виявлено рух.');}
+    else if(roll<.72){state.foodStock+=4;state.progress+=5;addLog('Знайдено сховок: 4 їжі та корисна карта.');alert('ЗНАЙДЕНО РЕСУРСИ')}
+    else{state.reputation+=4;state.morale+=5;state.progress+=3;const npc=document.createElement('div');npc.className='npc friend';npc.style.left=(20+Math.random()*65)+'%';world.appendChild(npc);setTimeout(()=>npc.remove(),7000);addLog('Виявлена група нейтральних виживших.');alert('НЕЙТРАЛЬНИЙ КОНТАКТ')}
+  }
+  if(kind==='trade'){advance();if(state.ammo>=5){state.ammo-=5;state.foodStock+=6;state.reputation+=6;state.progress+=4;state.morale+=3;addLog('Обмінено патрони на їжу: створено безпечний маршрут.');alert('ТОРГОВИЙ МАРШРУТ ВСТАНОВЛЕНО')}else addLog('Недостатньо патронів для торгу.')}
+  if(kind==='rest'){advance();state.health=Math.min(100,state.health+12);state.food=Math.max(0,state.food-6);state.morale=Math.min(100,state.morale+10);state.progress+=2;people.forEach(p=>p.hp=Math.min(100,p.hp+5));addLog('Загін відпочив і перезавантажив обладнання.')}
+  if(kind==='combat')combat();
+  update();renderMembers();checkEnd();
+}
+window.addEventListener('keydown',e=>{if(e.key==='a'||e.key==='A'||e.key==='ArrowLeft')move(-3);if(e.key==='d'||e.key==='D'||e.key==='ArrowRight')move(3);if(e.key==='f'||e.key==='F')action('scout');if(e.key==='t'||e.key==='T')action('trade');if(e.key==='r'||e.key==='R')action('rest');if(e.key===' ')action('combat')});
 document.querySelectorAll('.action').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));
-document.querySelectorAll('.goal').forEach(b=>b.addEventListener('click',()=>{state.goal=b.dataset.goal;document.getElementById('modal').classList.remove('show');addLog(`Обрана мета: ${state.goal}.`);addLog('Радіо: урядові каналіти досі подають періодичні сигнали.') }));
-document.getElementById('pause').addEventListener('click',()=>{state.paused=!state.paused;alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА')});
-renderMembers();update();addLog('Ми висадилися на околиці міста.');addLog('Небо зафіксовано. Сигналів безпеки немає.');
-setInterval(()=>{if(!state.paused&&state.goal){state.food=Math.max(0,state.food-.08)},1500);
+document.querySelectorAll('.goal').forEach(b=>b.addEventListener('click',()=>{state.goal=b.dataset.goal;document.getElementById('modal').classList.remove('show');addLog(`Обрана мета: ${state.goal}.`);addLog('Радіо: урядові канали досі подають періодичні сигнали.');update()}));
+document.getElementById('pause').addEventListener('click',()=>{if(state.ended)return;state.paused=!state.paused;alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА')});
+renderMembers();update();addLog('Загін висадився на околиці міста.');addLog('Небо зафіксовано. Сигналів повної безпеки немає.');
+setInterval(()=>{if(!state.paused&&!state.ended&&state.goal){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();update()}},1500);
 </script>
 </body>
 </html>
