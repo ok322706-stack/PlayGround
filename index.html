@@ -37,7 +37,7 @@ function update(){
   document.getElementById('health').style.width=Math.max(0,state.health)+'%';document.getElementById('food').style.width=Math.max(0,state.food)+'%';document.getElementById('morale').style.width=Math.max(0,state.morale)+'%';
   document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;
   leader.style.left=state.x+'%';document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00`;
-  document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'}`;
+  document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'} · МЕТА ${Math.floor(state.progress)}%`;
 }
 function endGame(won,title,text){
   state.ended=true;state.paused=true;
@@ -66,7 +66,7 @@ function createEnemy(type='enemy'){
 function combat(){
   if(state.ammo<3){alert('НЕДОСТАТНЬО ПАТРОНІВ');return false}
   state.ammo-=3;const boss=state.threat>=3&&Math.random()<.3;createEnemy(boss?'boss':'enemy');
-  if(Math.random()<.55+boss?.05:.15){state.health=Math.max(0,state.health-(boss?25:12));people[0].hp=Math.max(0,people[0].hp-(boss?18:8));alert('КОНТАКТ ПІД ВОГНЕМ — ЗАГІН ПОСТРАДАВ')}
+  if(Math.random()< (boss?.60:.45)){state.health=Math.max(0,state.health-(boss?25:12));people[0].hp=Math.max(0,people[0].hp-(boss?18:8));alert('КОНТАКТ ПІД ВОГНЕМ — ЗАГІН ПОСТРАДАВ')}
   else{state.progress+=boss?16:9;state.reputation+=3;addLog(boss?'Бос-загрозу нейтралізовано.':'Загрозу відбито.');alert('ЗАГРОЗА НЕЙТРАЛІЗОВАНА')}
 }
 function action(kind){
