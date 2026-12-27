@@ -907,17 +907,15 @@
   <div id="modal" class="modal show">
     <div class="panel">
       <h1>ЗАЛИШКИ СВІТУ</h1>
-      <p>Оберіть сенс вашого загону. Світ уже ослаблений, але не мертвий — й не всі загрози зможуть бути передбачені. Керування: утримуйте ◀ ▶ або торкніться землі.</p>
+      <p>Світ уже ослаблений, але не мертвий — й не всі загрози зможуть бути передбачені. Тут немає мети для перемоги: виживайте настільки довго, наскільки це можливо. Керування: утримуйте ◀ ▶ або торкніться землі.</p>
       <div class="goals">
-        <button class="goal" data-goal="Рятування людей">Рятування<br>людей</button>
-        <button class="goal" data-goal="Побудова спільноти">Побудова<br>спільноти</button>
-        <button class="goal" data-goal="Виживання і свобода">Виживання<br>і свобода</button>
+        <button class="goal" id="start">РОЗПОЧАТИ ВИЖИВАННЯ</button>
       </div>
     </div>
   </div>
 </div>
 <script>
-const state={day:1,hours:8,health:100,food:72,morale:82,foodStock:18,ammo:24,fuel:6,x:38,goal:null,paused:false,ended:false,threat:1,progress:0,reputation:0};
+const state={day:1,hours:8,health:100,food:72,morale:82,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0};
 const world=document.getElementById('world'),leader=document.getElementById('leader'),log=document.getElementById('log'),warning=document.getElementById('warning');
 const people=[{name:'МАРКО',role:'Лідер',hp:100},{name:'Олена',role:'Лікарка',hp:88},{name:'Тарас',role:'Інженер',hp:76},{name:'Соня',role:'Розвідниця',hp:92}];
 function renderMembers(){document.getElementById('members').innerHTML=people.map((p,i)=>`<div class="member ${i===0?'active':''}"><b>${p.name}</b><i>${p.role} · ${p.hp}%</i></div>`).join('')}
@@ -927,7 +925,7 @@ function update(){
   document.getElementById('health').style.width=Math.max(0,state.health)+'%';document.getElementById('food').style.width=Math.max(0,state.food)+'%';document.getElementById('morale').style.width=Math.max(0,state.morale)+'%';
   document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;
   leader.style.left=state.x+'%';document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00`;
-  document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'} · МЕТА ${Math.floor(state.progress)}%`;
+  document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'} · ДОСЯГНЕННЯ ${state.achievements.length}`;
 }
 function endGame(won,title,text){
   state.ended=true;state.paused=true;
@@ -936,8 +934,7 @@ function endGame(won,title,text){
   document.getElementById('restart').addEventListener('click',()=>location.reload());
 }
 function checkEnd(){
-  if(state.health<=0||people.every(p=>p.hp<=0)||state.food<=0||state.morale<=0){endGame(false,'ЗАГІН ВПАВ','Ресурси закінчилися, а світ забрав останню надію. Наступний загін може обрати інший шлях.');return true}
-  if(state.progress>=100){endGame(true,'ВАША МЕТА ДОСЯГНУТА',`Після ${state.day} днів загін завершив місію: «${state.goal}». Це не кінець світу — це початок вашого нового світу.`);return true}
+  if(state.health<=0||people.every(p=>p.hp<=0)||state.food<=0||state.morale<=0){endGame(false,'ЗАГІН ВПАВ','Виживання завершилося після ${state.day} днів. Перемоги немає — є лише ціна кожного прожитого дня та досягнення, здобуті загоном.');return true}
   return false;
 }
 function advance(){
@@ -952,13 +949,26 @@ function move(d){if(state.paused||state.ended)return;state.x=Math.max(3,Math.min
 function tapFeedback(ms=8){if(navigator.vibrate){try{navigator.vibrate(ms)}catch(_){}}}
 let holdTimer=null,heldButton=null;
 function stopHolding(){if(holdTimer){clearInterval(holdTimer);holdTimer=null}if(heldButton){heldButton.classList.remove('pressed');heldButton=null}}
+function unlockAchievement(name,text){
+  if(state.achievements.includes(name))return;
+  state.achievements.push(name);
+  addLog(`ДОСЯГНЕННЯ: ${name} — ${text}`);
+  alert(`ДОСЯГНЕННЯ · ${name}`);
+}
+function checkAchievements(){
+  if(state.day>=7)unlockAchievement('Тиждень у руїнах','загін пережив 7 днів');
+  if(state.day>=30)unlockAchievement('Довгий шлях','загін пережив 30 днів');
+  if(state.reputation>=20)unlockAchievement('Надійна група','репутація досягла 20');
+  if(state.resources>=3)unlockAchievement('Сховища знайдено','знайдено 3 сховища');
+  if(state.contact>=3)unlockAchievement('Рука допомоги','встановлено 3 нейтральні контакти');
+}
 function startHolding(button,direction){
   stopHolding();
-  if(state.paused||state.ended||!state.goal)return;
+  if(state.paused||state.ended)return;
   heldButton=button;button.classList.add('pressed');
   move(direction*2);
   holdTimer=setInterval(()=>{
-    if(state.paused||state.ended||!state.goal){stopHolding();return}
+    if(state.paused||state.ended){stopHolding();return}
     move(direction*2);
   },85);
 }
@@ -970,21 +980,21 @@ function combat(){
   if(state.ammo<3){alert('НЕДОСТАТНЬО ПАТРОНІВ');return false}
   state.ammo-=3;const boss=state.threat>=3&&Math.random()<.3;createEnemy(boss?'boss':'enemy');
   if(Math.random()< (boss?.60:.45)){state.health=Math.max(0,state.health-(boss?25:12));people[0].hp=Math.max(0,people[0].hp-(boss?18:8));alert('КОНТАКТ ПІД ВОГНЕМ — ЗАГІН ПОСТРАДАВ')}
-  else{state.progress+=boss?16:9;state.reputation+=3;addLog(boss?'Бос-загрозу нейтралізовано.':'Загрозу відбито.');alert('ЗАГРОЗА НЕЙТРАЛІЗОВАНА')}
+  else{state.reputation+=3;unlockAchievement(boss?'Бос відбитий':'Перша оборона',boss?'критична загроза нейтралізована':'загін відбив напад');addLog(boss?'Бос-загрозу нейтралізовано.':'Загрозу відбито.');alert('ЗАГРОЗА НЕЙТРАЛІЗОВАНА')}
 }
 function action(kind){
-  if(state.paused||state.ended||!state.goal)return;
+  if(state.paused||state.ended)return;
   tapFeedback();
   if(kind==='left'||kind==='right')return;
   if(kind==='scout'){advance();const roll=Math.random();
     if(roll<.42){createEnemy(state.threat>2&&Math.random()<.3?'boss':'enemy');alert('РОЗВІДКА ВИЯВИЛА ВОРОГА');addLog('У секторі виявлено рух.');}
-    else if(roll<.72){state.foodStock+=4;state.progress+=5;addLog('Знайдено сховок: 4 їжі та корисна карта.');alert('ЗНАЙДЕНО РЕСУРСИ')}
-    else{state.reputation+=4;state.morale+=5;state.progress+=3;const npc=document.createElement('div');npc.className='npc friend';npc.style.left=(20+Math.random()*65)+'%';world.appendChild(npc);setTimeout(()=>npc.remove(),7000);addLog('Виявлена група нейтральних виживших.');alert('НЕЙТРАЛЬНИЙ КОНТАКТ')}
+    else if(roll<.72){state.foodStock+=4;state.resources++;addLog('Знайдено сховок: 4 їжі та корисна карта.');alert('ЗНАЙДЕНО РЕСУРСИ')}
+    else{state.reputation+=4;state.morale+=5;state.contact++;const npc=document.createElement('div');npc.className='npc friend';npc.style.left=(20+Math.random()*65)+'%';world.appendChild(npc);setTimeout(()=>npc.remove(),7000);addLog('Виявлена група нейтральних виживших.');alert('НЕЙТРАЛЬНИЙ КОНТАКТ')}
   }
-  if(kind==='trade'){advance();if(state.ammo>=5){state.ammo-=5;state.foodStock+=6;state.reputation+=6;state.progress+=4;state.morale+=3;addLog('Обмінено патрони на їжу: створено безпечний маршрут.');alert('ТОРГОВИЙ МАРШРУТ ВСТАНОВЛЕНО')}else addLog('Недостатньо патронів для торгу.')}
-  if(kind==='rest'){advance();state.health=Math.min(100,state.health+12);state.food=Math.max(0,state.food-6);state.morale=Math.min(100,state.morale+10);state.progress+=2;people.forEach(p=>p.hp=Math.min(100,p.hp+5));addLog('Загін відпочив і перезавантажив обладнання.')}
+  if(kind==='trade'){advance();if(state.ammo>=5){state.ammo-=5;state.foodStock+=6;state.reputation+=6;state.morale+=3;state.contact++;addLog('Обмінено патрони на їжу: створено безпечний маршрут.');alert('ТОРГОВИЙ МАРШРУТ ВСТАНОВЛЕНО')}else addLog('Недостатньо патронів для торгу.')}
+  if(kind==='rest'){advance();state.health=Math.min(100,state.health+12);state.food=Math.max(0,state.food-6);state.morale=Math.min(100,state.morale+10);people.forEach(p=>p.hp=Math.min(100,p.hp+5));addLog('Загін відпочив і перезавантажив обладнання.')}
   if(kind==='combat')combat();
-  update();renderMembers();checkEnd();
+  checkAchievements();update();renderMembers();checkEnd();
 }
 window.addEventListener('keydown',e=>{
   const left=e.code==='KeyA'||e.key==='ArrowLeft',right=e.code==='KeyD'||e.key==='ArrowRight';
@@ -1014,7 +1024,7 @@ document.querySelectorAll('.action').forEach(button=>{
 world.addEventListener('pointerdown',event=>{
   if(event.target.closest('button'))return;
   if(event.pointerType==='mouse'&&event.button!==0)return;
-  if(state.paused||state.ended||!state.goal)return;
+  if(state.paused||state.ended)return;
   const rect=world.getBoundingClientRect();
   const targetX=Math.max(3,Math.min(91,((event.clientX-rect.left)/rect.width)*100));
   if(Math.abs(targetX-state.x)<.5)return;
@@ -1022,10 +1032,10 @@ world.addEventListener('pointerdown',event=>{
 });
 window.addEventListener('blur',stopHolding);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHolding()});
-document.querySelectorAll('.goal').forEach(b=>b.addEventListener('click',()=>{state.goal=b.dataset.goal;document.getElementById('modal').classList.remove('show');addLog(`Обрана мета: ${state.goal}.`);addLog('Радіо: урядові канали досі подають періодичні сигнали.');update()}));
+document.getElementById('start').addEventListener('click',()=>{document.getElementById('modal').classList.remove('show');addLog('Радіо: урядові канали досі подають періодичні сигнали.');update()});
 document.getElementById('pause').addEventListener('click',event=>{if(state.ended)return;tapFeedback();state.paused=!state.paused;stopHolding();alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА');event.currentTarget.blur()});
 renderMembers();update();addLog('Загін висадився на околиці міста.');addLog('Керування: утримуйте ◀ ▶ або торкніться землі.');
-setInterval(()=>{if(!state.paused&&!state.ended&&state.goal){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();update()}},1500);
+setInterval(()=>{if(!state.paused&&!state.ended){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();checkAchievements();update()}},1500);
 </script>
 </body>
 </html>
