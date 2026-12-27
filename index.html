@@ -572,10 +572,6 @@
       transform: translateY(1px);
     }
 
-    .action[data-action="left"], .action[data-action="right"] {
-      touch-action: none;
-    }
-
     .action strong {
       display: block;
       margin-bottom: 3px;
@@ -910,8 +906,6 @@
   <footer class="bottom">
     <div class="members" id="members"></div>
     <div class="actions">
-      <button class="action" data-action="left" aria-label="Рухатися ліворуч" aria-keyshortcuts="A ArrowLeft" title="A / ←"><strong>◀</strong>Назад</button>
-      <button class="action" data-action="right" aria-label="Рухатися праворуч" aria-keyshortcuts="D ArrowRight" title="D / →"><strong>▶</strong>Вперед</button>
       <button class="action" data-action="missions" aria-label="Відправити групу на завдання" aria-keyshortcuts="F" title="F"><strong>◎</strong>Завдання</button>
       <button class="action" data-action="combat" aria-label="Бій" aria-keyshortcuts="Space" title="Пробіл"><strong>✦</strong>Бій</button>
       <button class="action" data-action="rest" aria-label="Відпочинок" aria-keyshortcuts="R" title="R"><strong>☾</strong>Привал</button>
@@ -999,10 +993,7 @@ function advanceMissionTime(hours){
   state.hours+=hours;
   while(state.hours>=24){state.hours-=24;passDay()}
 }
-function move(d){if(state.paused||state.ended)return;state.x=Math.max(3,Math.min(91,state.x+d));update()}
 function tapFeedback(ms=8){if(navigator.vibrate){try{navigator.vibrate(ms)}catch(_){}}}
-let holdTimer=null,heldButton=null;
-function stopHolding(){if(holdTimer){clearInterval(holdTimer);holdTimer=null}if(heldButton){heldButton.classList.remove('pressed');heldButton=null}}
 function unlockAchievement(name,text){
   if(state.achievements.includes(name))return;
   state.achievements.push(name);
@@ -1015,16 +1006,6 @@ function checkAchievements(){
   if(state.reputation>=20)unlockAchievement('Надійна група','репутація досягла 20');
   if(state.resources>=3)unlockAchievement('Сховища знайдено','знайдено 3 сховища');
   if(state.contact>=3)unlockAchievement('Рука допомоги','встановлено 3 нейтральні контакти');
-}
-function startHolding(button,direction){
-  stopHolding();
-  if(state.paused||state.ended)return;
-  heldButton=button;button.classList.add('pressed');
-  move(direction*2);
-  holdTimer=setInterval(()=>{
-    if(state.paused||state.ended){stopHolding();return}
-    move(direction*2);
-  },85);
 }
 function createEnemy(type='enemy'){
   const e=document.createElement('div');e.className=type==='boss'?'enemy boss':'enemy';e.style.left=(18+Math.random()*68)+'%';world.appendChild(e);
@@ -1102,15 +1083,12 @@ function sendMission(id){
 function action(kind){
   if(state.paused||state.ended)return;
   tapFeedback();
-  if(kind==='left'||kind==='right')return;
   if(kind==='missions'){openMissions();return}
   if(kind==='rest'){advance();state.health=Math.min(100,state.health+12);state.food=Math.max(0,state.food-6);state.morale=Math.min(100,state.morale+10);people.forEach(p=>p.hp=Math.min(100,p.hp+5));addLog('Загін відпочив і перезавантажив обладнання.')}
   if(kind==='combat')combat();
   checkAchievements();update();renderMembers();checkEnd();
 }
 window.addEventListener('keydown',e=>{
-  const left=e.code==='KeyA'||e.key==='ArrowLeft',right=e.code==='KeyD'||e.key==='ArrowRight';
-  if(left||right){e.preventDefault();move(left?-3:3);return}
   if(e.repeat)return;
   if(e.code==='KeyF'||e.key==='f'||e.key==='F')action('missions');
   else if(e.code==='KeyR'||e.key==='r'||e.key==='R')action('rest');
@@ -1118,34 +1096,11 @@ window.addEventListener('keydown',e=>{
 });
 document.querySelectorAll('.action').forEach(button=>{
   const kind=button.dataset.action;
-  if(kind==='left'||kind==='right'){
-    const direction=kind==='left'?-1:1;
-    button.addEventListener('pointerdown',event=>{
-      if(event.pointerType==='mouse'&&event.button!==0)return;
-      event.preventDefault();
-      try{button.setPointerCapture(event.pointerId)}catch(_){}
-      tapFeedback(8);startHolding(button,direction);
-    });
-    ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>button.addEventListener(name,stopHolding));
-    button.addEventListener('contextmenu',event=>event.preventDefault());
-  }else{
-    button.addEventListener('click',()=>{action(kind);button.blur()});
-  }
+  button.addEventListener('click',()=>{action(kind);button.blur()});
 });
-world.addEventListener('pointerdown',event=>{
-  if(event.target.closest('button'))return;
-  if(event.pointerType==='mouse'&&event.button!==0)return;
-  if(state.paused||state.ended)return;
-  const rect=world.getBoundingClientRect();
-  const targetX=Math.max(3,Math.min(91,((event.clientX-rect.left)/rect.width)*100));
-  if(Math.abs(targetX-state.x)<.5)return;
-  state.x=targetX;update();
-});
-window.addEventListener('blur',stopHolding);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHolding()});
 document.getElementById('start').addEventListener('click',()=>{document.getElementById('modal').classList.remove('show');addLog('Радіо: урядові канали досі подають періодичні сигнали.');update()});
-document.getElementById('pause').addEventListener('click',event=>{if(state.ended)return;tapFeedback();state.paused=!state.paused;stopHolding();alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА');event.currentTarget.blur()});
-renderMembers();update();addLog('Загін висадився на околиці міста.');addLog('Керування: утримуйте ◀ ▶ або торкніться землі.');
+document.getElementById('pause').addEventListener('click',event=>{if(state.ended)return;tapFeedback();state.paused=!state.paused;alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА');event.currentTarget.blur()});
+renderMembers();update();addLog('Загін висадився на околиці міста.');addLog('Керування: натисніть «Завдання», щоб обрати місію й загін.');
 setInterval(()=>{if(!state.paused&&!state.ended){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();checkAchievements();update()}},1500);
 </script>
 </body>
