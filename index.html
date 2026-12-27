@@ -43,6 +43,8 @@
       color: inherit;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     .game {
@@ -57,6 +59,9 @@
       grid-template-rows: auto minmax(0, 1fr) auto;
       container-type: size;
       isolation: isolate;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
     }
 
     /* ── Верхня панель ─────────────────────────────── */
@@ -157,6 +162,7 @@
       min-width: 0;
       min-height: 0;
       overflow: hidden;
+      touch-action: none;
       background: linear-gradient(#728a88 0%, #66796e 22%, #3d4a3a 22.2%, #26382e 28%, #1b211a 100%);
     }
 
@@ -458,6 +464,7 @@
       letter-spacing: 1px;
       text-align: center;
       transform: translateX(-50%);
+      pointer-events: none;
     }
 
     .warning.show { display: block; }
@@ -555,9 +562,18 @@
       cursor: pointer;
     }
 
-    .action:hover, .action:active {
+    .action:hover, .action:active, .action.pressed {
       background: #3a4842;
       border-color: #9aa89f;
+    }
+
+    .action.pressed {
+      border-color: #c4ad68;
+      transform: translateY(1px);
+    }
+
+    .action[data-action="left"], .action[data-action="right"] {
+      touch-action: none;
     }
 
     .action strong {
@@ -730,20 +746,20 @@
 
       .actions {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 5px;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 4px;
       }
 
       .action {
         width: auto;
         max-width: none;
-        height: 48px;
-        padding: 3px 2px;
-        font-size: 8px;
-        letter-spacing: .4px;
+        height: 50px;
+        padding: 3px 1px;
+        font-size: 7.5px;
+        letter-spacing: .2px;
       }
 
-      .action strong { margin-bottom: 3px; font-size: 12px; }
+      .action strong { margin-bottom: 3px; font-size: 13px; }
 
       .log {
         left: 8px;
@@ -755,7 +771,7 @@
       .log div { margin-top: 3px; padding: 4px 6px; font-size: 10px; }
 
       .warning {
-        top: 44px;
+        top: 52px;
         max-width: calc(100% - 20px);
         padding: 6px 10px;
         font-size: 10px;
@@ -764,8 +780,9 @@
       .pause {
         top: 8px;
         right: max(8px, env(safe-area-inset-right, 0px));
-        width: 36px;
-        height: 36px;
+        width: 44px;
+        height: 44px;
+        font-size: 18px;
       }
 
       .sun { width: 42px; height: 42px; }
@@ -807,19 +824,22 @@
 
       .actions {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 6px;
         width: 100%;
-        max-width: 620px;
+        max-width: 680px;
         margin: 0 auto;
       }
 
       .action {
         width: auto;
         max-width: none;
-        height: 40px;
-        font-size: 9px;
+        height: 44px;
+        padding: 2px 2px;
+        font-size: 8.5px;
       }
+
+      .action strong { margin-bottom: 2px; font-size: 12px; }
       .log { max-height: 52px; }
       .sun { width: 34px; height: 34px; }
       .modal {
@@ -870,10 +890,12 @@
   <footer class="bottom">
     <div class="members" id="members"></div>
     <div class="actions">
-      <button class="action" data-action="move"><strong>A/D</strong>Рухатись</button>
-      <button class="action" data-action="scout"><strong>F</strong>Розвідка</button>
-      <button class="action" data-action="combat"><strong>SPACE</strong>Бій</button>
-      <button class="action" data-action="rest"><strong>R</strong>Відпочити</button>
+      <button class="action" data-action="left" aria-label="Рухатися ліворуч" aria-keyshortcuts="A ArrowLeft" title="A / ←"><strong>◀</strong>Назад</button>
+      <button class="action" data-action="right" aria-label="Рухатися праворуч" aria-keyshortcuts="D ArrowRight" title="D / →"><strong>▶</strong>Вперед</button>
+      <button class="action" data-action="trade" aria-label="Контакт і торгівля" aria-keyshortcuts="T" title="T"><strong>⇄</strong>Контакт</button>
+      <button class="action" data-action="scout" aria-label="Розвідка" aria-keyshortcuts="F" title="F"><strong>◎</strong>Розвідка</button>
+      <button class="action" data-action="combat" aria-label="Бій" aria-keyshortcuts="Space" title="Пробіл"><strong>✦</strong>Бій</button>
+      <button class="action" data-action="rest" aria-label="Відпочинок" aria-keyshortcuts="R" title="R"><strong>☾</strong>Привал</button>
     </div>
     <div class="craft">
       <h3>Запаси загону</h3>
@@ -885,7 +907,7 @@
   <div id="modal" class="modal show">
     <div class="panel">
       <h1>ЗАЛИШКИ СВІТУ</h1>
-      <p>Оберіть сенс вашого загону. Світ уже ослаблений, але не мертвий — й не всі загрози зможуть бути передбачені.</p>
+      <p>Оберіть сенс вашого загону. Світ уже ослаблений, але не мертвий — й не всі загрози зможуть бути передбачені. Керування: утримуйте ◀ ▶ або торкніться землі.</p>
       <div class="goals">
         <button class="goal" data-goal="Рятування людей">Рятування<br>людей</button>
         <button class="goal" data-goal="Побудова спільноти">Побудова<br>спільноти</button>
@@ -927,6 +949,19 @@ function advance(){
   update();checkEnd();
 }
 function move(d){if(state.paused||state.ended)return;state.x=Math.max(3,Math.min(91,state.x+d));update()}
+function tapFeedback(ms=8){if(navigator.vibrate){try{navigator.vibrate(ms)}catch(_){}}}
+let holdTimer=null,heldButton=null;
+function stopHolding(){if(holdTimer){clearInterval(holdTimer);holdTimer=null}if(heldButton){heldButton.classList.remove('pressed');heldButton=null}}
+function startHolding(button,direction){
+  stopHolding();
+  if(state.paused||state.ended||!state.goal)return;
+  heldButton=button;button.classList.add('pressed');
+  move(direction*2);
+  holdTimer=setInterval(()=>{
+    if(state.paused||state.ended||!state.goal){stopHolding();return}
+    move(direction*2);
+  },85);
+}
 function createEnemy(type='enemy'){
   const e=document.createElement('div');e.className=type==='boss'?'enemy boss':'enemy';e.style.left=(18+Math.random()*68)+'%';world.appendChild(e);
   setTimeout(()=>e.remove(),5000);return e;
@@ -939,7 +974,8 @@ function combat(){
 }
 function action(kind){
   if(state.paused||state.ended||!state.goal)return;
-  if(kind==='move'){move(8);addLog('Загін просунувся вперед.');return;}
+  tapFeedback();
+  if(kind==='left'||kind==='right')return;
   if(kind==='scout'){advance();const roll=Math.random();
     if(roll<.42){createEnemy(state.threat>2&&Math.random()<.3?'boss':'enemy');alert('РОЗВІДКА ВИЯВИЛА ВОРОГА');addLog('У секторі виявлено рух.');}
     else if(roll<.72){state.foodStock+=4;state.progress+=5;addLog('Знайдено сховок: 4 їжі та корисна карта.');alert('ЗНАЙДЕНО РЕСУРСИ')}
@@ -950,11 +986,45 @@ function action(kind){
   if(kind==='combat')combat();
   update();renderMembers();checkEnd();
 }
-window.addEventListener('keydown',e=>{if(e.key==='a'||e.key==='A'||e.key==='ArrowLeft')move(-3);if(e.key==='d'||e.key==='D'||e.key==='ArrowRight')move(3);if(e.key==='f'||e.key==='F')action('scout');if(e.key==='t'||e.key==='T')action('trade');if(e.key==='r'||e.key==='R')action('rest');if(e.key===' ')action('combat')});
-document.querySelectorAll('.action').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));
+window.addEventListener('keydown',e=>{
+  const left=e.code==='KeyA'||e.key==='ArrowLeft',right=e.code==='KeyD'||e.key==='ArrowRight';
+  if(left||right){e.preventDefault();move(left?-3:3);return}
+  if(e.repeat)return;
+  if(e.code==='KeyF'||e.key==='f'||e.key==='F')action('scout');
+  else if(e.code==='KeyT'||e.key==='t'||e.key==='T')action('trade');
+  else if(e.code==='KeyR'||e.key==='r'||e.key==='R')action('rest');
+  else if(e.code==='Space'||e.key===' '){e.preventDefault();action('combat')}
+});
+document.querySelectorAll('.action').forEach(button=>{
+  const kind=button.dataset.action;
+  if(kind==='left'||kind==='right'){
+    const direction=kind==='left'?-1:1;
+    button.addEventListener('pointerdown',event=>{
+      if(event.pointerType==='mouse'&&event.button!==0)return;
+      event.preventDefault();
+      try{button.setPointerCapture(event.pointerId)}catch(_){}
+      tapFeedback(8);startHolding(button,direction);
+    });
+    ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>button.addEventListener(name,stopHolding));
+    button.addEventListener('contextmenu',event=>event.preventDefault());
+  }else{
+    button.addEventListener('click',()=>{action(kind);button.blur()});
+  }
+});
+world.addEventListener('pointerdown',event=>{
+  if(event.target.closest('button'))return;
+  if(event.pointerType==='mouse'&&event.button!==0)return;
+  if(state.paused||state.ended||!state.goal)return;
+  const rect=world.getBoundingClientRect();
+  const targetX=Math.max(3,Math.min(91,((event.clientX-rect.left)/rect.width)*100));
+  if(Math.abs(targetX-state.x)<.5)return;
+  state.x=targetX;update();
+});
+window.addEventListener('blur',stopHolding);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHolding()});
 document.querySelectorAll('.goal').forEach(b=>b.addEventListener('click',()=>{state.goal=b.dataset.goal;document.getElementById('modal').classList.remove('show');addLog(`Обрана мета: ${state.goal}.`);addLog('Радіо: урядові канали досі подають періодичні сигнали.');update()}));
-document.getElementById('pause').addEventListener('click',()=>{if(state.ended)return;state.paused=!state.paused;alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА')});
-renderMembers();update();addLog('Загін висадився на околиці міста.');addLog('Небо зафіксовано. Сигналів повної безпеки немає.');
+document.getElementById('pause').addEventListener('click',event=>{if(state.ended)return;tapFeedback();state.paused=!state.paused;stopHolding();alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА');event.currentTarget.blur()});
+renderMembers();update();addLog('Загін висадився на околиці міста.');addLog('Керування: утримуйте ◀ ▶ або торкніться землі.');
 setInterval(()=>{if(!state.paused&&!state.ended&&state.goal){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();update()}},1500);
 </script>
 </body>
