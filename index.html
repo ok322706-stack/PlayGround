@@ -311,6 +311,47 @@
       font-size: 10px;
     }
 
+    .built {
+      position: absolute;
+      bottom: 20%;
+      z-index: 2;
+      display: none;
+      filter: drop-shadow(0 5px 3px rgba(0,0,0,.35));
+    }
+    .built.show { display: block; }
+    .house {
+      left: 52%; width: 62px; height: 48px;
+      background: #6f725e; border: 3px solid #353a32;
+    }
+    .house::before {
+      content:""; position:absolute; left:-8px; right:-8px; top:-24px; height:26px;
+      background:#4b5042; clip-path:polygon(50% 0,100% 100%,0 100%);
+    }
+    .house::after { content:"ЖИТЛО"; position:absolute; left:8px; bottom:9px; color:#d4c78e; font-size:8px; letter-spacing:1px; }
+    .watchtower {
+      left: 43%; bottom: 24%; width:34px; height:92px;
+      background:#535846; border:3px solid #30352e;
+    }
+    .watchtower::before { content:""; position:absolute; left:-12px; top:-15px; width:52px; height:18px; background:#414638; border:2px solid #30352e; }
+    .watchtower::after { content:"ВЕЖА"; position:absolute; left:-2px; top:42px; color:#d4c78e; font-size:8px; letter-spacing:1px; transform:rotate(-90deg); }
+    .workshop {
+      left: 24%; bottom:19%; width:74px; height:42px;
+      background:#626650; border:3px solid #343933;
+    }
+    .workshop::before { content:""; position:absolute; right:-3px; top:-20px; width:24px; height:18px; border:3px solid #343933; border-bottom:0; background:#55594a; }
+    .workshop::after { content:"МАЙСТЕРНЯ"; position:absolute; left:7px; bottom:8px; color:#dcc98a; font-size:7px; letter-spacing:1px; }
+    .garden {
+      left: 84%; width:70px; height:26px;
+      bottom:18%; background:repeating-linear-gradient(90deg,#4f6742 0 8px,#6f7d4d 8px 15px); border:2px solid #343b30;
+    }
+    .garden::after { content:"ГОРОД"; position:absolute; left:18px; bottom:-17px; color:#cbd49e; font-size:8px; letter-spacing:1px; }
+    .medical {
+      right: 28%; width:64px; height:46px;
+      background:#687269; border:3px solid #3a403a;
+    }
+    .medical::before { content:"✚"; position:absolute; left:21px; top:-25px; width:22px; height:22px; text-align:center; line-height:22px; background:#a6aa91; color:#6f3531; border:2px solid #464c44; border-radius:50%; }
+    .medical::after { content:"ЛІКАРНЯ"; position:absolute; left:7px; bottom:8px; color:#dcd29a; font-size:7px; letter-spacing:1px; }
+
     .tree {
       position: absolute;
       bottom: 32%;
@@ -899,7 +940,7 @@
     <div class="sky"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div></div><div class="horizon"></div><div class="ground"></div>
     <div class="road"></div>
     <div class="city"><div class="building b1"></div><div class="building b2"></div><div class="building b3"></div><div class="building b4"></div></div>
-    <div class="mine"></div><div class="bunker"></div><div class="tree t1"></div><div class="tree t2"></div><div class="tree t3"></div>
+    <div class="mine"></div><div class="bunker"></div><div id="builtHouse" class="built house"></div><div id="builtTower" class="built watchtower"></div><div id="builtWorkshop" class="built workshop"></div><div id="builtGarden" class="built garden"></div><div id="builtMedical" class="built medical"></div><div class="tree t1"></div><div class="tree t2"></div><div class="tree t3"></div>
     <div id="leader" class="char leader"></div>
     <div id="warning" class="warning"></div><div id="log" class="log"></div><button id="pause" class="pause" aria-label="Пауза">Ⅱ</button>
   </main>
@@ -927,7 +968,7 @@
   </div>
 </div>
 <script>
-const state={day:1,hours:8,health:100,food:72,morale:82,rest:68,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0};
+const state={day:1,hours:8,health:100,food:72,morale:82,rest:68,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0,built:{house:false,tower:false,workshop:false,garden:false,medical:false}};
 const world=document.getElementById('world'),leader=document.getElementById('leader'),log=document.getElementById('log'),warning=document.getElementById('warning');
 const people=[{name:'МАРКО',role:'Лідер',hp:100},{name:'Олена',role:'Лікарка',hp:88},{name:'Тарас',role:'Інженер',hp:76},{name:'Соня',role:'Розвідниця',hp:92}];
 function renderMembers(){document.getElementById('members').innerHTML=people.map((p,i)=>`<div class="member ${i===0?'active':''}"><b>${p.name}</b><i>${p.role} · ${p.hp}%</i></div>`).join('')}
@@ -935,6 +976,11 @@ function addLog(t){const d=document.createElement('div');d.textContent=t;log.pre
 function alert(t){warning.textContent=t;warning.classList.add('show');clearTimeout(alert.timer);alert.timer=setTimeout(()=>warning.classList.remove('show'),2400)}
 function update(){
   document.getElementById('health').style.width=Math.max(0,state.health)+'%';document.getElementById('food').style.width=Math.max(0,state.food)+'%';document.getElementById('morale').style.width=Math.max(0,state.morale)+'%';document.getElementById('rest').style.width=Math.max(0,state.rest)+'%';
+  document.getElementById('builtHouse').classList.toggle('show',state.built.house);
+  document.getElementById('builtTower').classList.toggle('show',state.built.tower);
+  document.getElementById('builtWorkshop').classList.toggle('show',state.built.workshop);
+  document.getElementById('builtGarden').classList.toggle('show',state.built.garden);
+  document.getElementById('builtMedical').classList.toggle('show',state.built.medical);
   document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;
   leader.style.left=state.x+'%';document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00`;
   document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'} · ХАОС ${state.chaos}%`;
@@ -1076,11 +1122,32 @@ function sendMission(id){
 }
 function openDevelopment(){
   if(state.paused||state.ended)return;
-  document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>РОЗБУДОВА</h1><p>Укрепіть сховище та спрямуйте ресурси загону на виживання.</p><div class="mission-list"><article class="mission-card"><h3>ПОШИРИТИ УКРИТТЯ</h3><p>Покращує запас їжі та захист загону.</p><button class="goal" id="expandShelter" ${state.fuel<2?'disabled':''}>ВИКОРИСТАТИ 2 ПАЛЬНОГО</button></article><article class="mission-card"><h3>ОРГАНІЗУВАТИ ОБОРОНУ</h3><p>Зменшує хаос і посилює готовність загону.</p><button class="goal" id="fortify" ${state.resources<1?'disabled':''}>ВИКОРИСТАТИ 1 МАТЕРІАЛ</button></article></div><button class="goal" id="closeDevelopment" style="margin-top:8px">ПОВЕРНУТИСЯ</button></div>`;
+  const buildings=[
+    {id:'house',name:'ЖИТЛО',desc:'Зменшує втому й дає загону притулок.',cost:'3 пального',disabled:state.built.house||state.fuel<3},
+    {id:'tower',name:'СПОСТЕРЕЖНА ВЕЖА',desc:'Зменшує хаос і підвищує безпеку.',cost:'2 пального',disabled:state.built.tower||state.fuel<2},
+    {id:'workshop',name:'МАЙСТЕРНЯ',desc:'Забезпечує ремонт і приносить матеріали.',cost:'2 пального',disabled:state.built.workshop||state.fuel<2},
+    {id:'garden',name:'ГОРОД',desc:'Щодня трохи поповнює запаси їжі.',cost:'1 матеріал',disabled:state.built.garden||state.resources<1},
+    {id:'medical',name:'ЛІКАРНЯ',desc:'Відновлює здоров’я учасникам загону.',cost:'2 матеріали',disabled:state.built.medical||state.resources<2}
+  ];
+  document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>РОЗБУДОВА</h1><p>Оберіть споруду: побудовані будівлі одразу з’являться на мапі й дадуть постійні переваги.</p><div class="mission-list">${buildings.map(b=>`<article class="mission-card"><h3>${b.name}</h3><p>${b.desc}</p><div class="mission-meta"><span>Вартість: <strong>${b.cost}</strong></span><span>Стан: <strong>${state.built[b.id]?'Побудовано':'Доступно'}</strong></span></div><button class="goal build-button" data-build="${b.id}" ${b.disabled?'disabled':''}>${state.built[b.id]?'ПОБУДОВАНО':'ПОБУДУВАТИ'}</button></article>`).join('')}</div><button class="goal" id="closeDevelopment" style="margin-top:8px">ПОВЕРНУТИСЯ</button></div>`;
   document.getElementById('modal').classList.add('show');
   document.getElementById('closeDevelopment').addEventListener('click',()=>document.getElementById('modal').classList.remove('show'));
-  document.getElementById('expandShelter')?.addEventListener('click',()=>{if(state.fuel<2)return;state.fuel-=2;state.foodStock+=5;state.rest=Math.min(100,state.rest+8);addLog('Розбудовано укриття: +5 їжі та краще сховище.');document.getElementById('modal').classList.remove('show');update();renderMembers();checkAchievements();checkEnd()});
-  document.getElementById('fortify')?.addEventListener('click',()=>{if(state.resources<1)return;state.resources--;state.chaos=Math.max(0,state.chaos-12);state.morale=Math.min(100,state.morale+6);addLog('Загін організував оборону: хаос зменшено.');document.getElementById('modal').classList.remove('show');update();renderMembers();checkAchievements();checkEnd()});
+  document.querySelectorAll('.build-button').forEach(button=>button.addEventListener('click',()=>buildStructure(button.dataset.build)));
+}
+function buildStructure(id){
+  if(state.built[id])return;
+  const requirements={house:[3,0],tower:[2,0],workshop:[2,0],garden:[0,1],medical:[0,2]};
+  const [fuel,resources]=requirements[id]||[0,0];
+  if(state.fuel<fuel||state.resources<resources){alert('НЕДОСТАТНЬО РЕСУРСІВ');return}
+  state.fuel-=fuel;state.resources-=resources;state.built[id]=true;
+  if(id==='house'){state.rest=Math.min(100,state.rest+20);state.morale=Math.min(100,state.morale+8);people.forEach(p=>p.hp=Math.min(100,p.hp+5))}
+  if(id==='tower'){state.chaos=Math.max(0,state.chaos-18);state.threat=Math.max(1,state.threat-1)}
+  if(id==='workshop'){state.ammo+=4;state.resources++;state.rest=Math.min(100,state.rest+5)}
+  if(id==='garden'){state.foodStock+=6;state.food=Math.min(100,state.food+8)}
+  if(id==='medical'){people.forEach(p=>p.hp=Math.min(100,p.hp+18));state.health=Math.min(100,state.health+12);state.disease=Math.max(0,state.disease-20);state.infected=0}
+  addLog(`Побудовано: ${id==='house'?'житло':id==='tower'?'спостережну вежу':id==='workshop'?'майстерню':id==='garden'?'город':'лікарню'}.`);
+  alert('БУДІВЛЯ ПОБУДОВАНА');
+  document.getElementById('modal').classList.remove('show');update();renderMembers();checkAchievements();checkEnd();
 }
 function openColonists(){
   if(state.paused||state.ended)return;
