@@ -619,6 +619,19 @@
     .sense-select { display:grid; gap:8px; margin-top:14px; }
     .sense-select button { min-height:42px; }
 
+    .mission-panel { width:min(94vw, 760px); text-align:left; }
+    .mission-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
+    .mission-card { min-width:0; padding:10px; border:1px solid #425047; border-radius:4px; background:#222a27; }
+    .mission-card.selected { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); }
+    .mission-card h3 { margin:0 0 7px; color:var(--gold); font-size:14px; }
+    .mission-card p { min-height:34px; font-size:11px; }
+    .mission-meta { display:grid; gap:4px; margin:8px 0; color:#bdc7c0; font-size:10px; }
+    .mission-meta strong { color:#e7d69a; }
+    .member-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:8px; }
+    .member-choice { min-height:42px; padding:7px; border:1px solid #4b5952; border-radius:4px; background:#29332f; font-size:10px; }
+    .member-choice.selected { border-color:var(--gold); background:#464635; }
+    .member-choice:disabled { opacity:.38; }
+
     .panel {
       width: min(100%, 440px);
       max-height: 100%;
@@ -798,6 +811,10 @@
       }
 
       .panel { width: min(100%, 360px); padding: 18px 14px; }
+      .mission-panel { width:min(94vw, 760px); }
+      .mission-list { grid-template-columns:1fr; max-height:46vh; overflow:auto; }
+      .mission-card p { min-height:0; }
+      .member-picker { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .goals { grid-template-columns: 1fr; gap: 6px; margin-top: 14px; }
       .goal { padding: 10px 8px; font-size: 12px; }
     }
@@ -895,8 +912,7 @@
     <div class="actions">
       <button class="action" data-action="left" aria-label="Рухатися ліворуч" aria-keyshortcuts="A ArrowLeft" title="A / ←"><strong>◀</strong>Назад</button>
       <button class="action" data-action="right" aria-label="Рухатися праворуч" aria-keyshortcuts="D ArrowRight" title="D / →"><strong>▶</strong>Вперед</button>
-      <button class="action" data-action="trade" aria-label="Контакт і торгівля" aria-keyshortcuts="T" title="T"><strong>⇄</strong>Контакт</button>
-      <button class="action" data-action="scout" aria-label="Розвідка" aria-keyshortcuts="F" title="F"><strong>◎</strong>Розвідка</button>
+      <button class="action" data-action="missions" aria-label="Відправити групу на завдання" aria-keyshortcuts="F" title="F"><strong>◎</strong>Завдання</button>
       <button class="action" data-action="combat" aria-label="Бій" aria-keyshortcuts="Space" title="Пробіл"><strong>✦</strong>Бій</button>
       <button class="action" data-action="rest" aria-label="Відпочинок" aria-keyshortcuts="R" title="R"><strong>☾</strong>Привал</button>
     </div>
@@ -953,7 +969,7 @@ function randomIncident(){
     const text=types[Math.floor(Math.random()*types.length)];people.forEach(p=>p.hp=Math.max(0,p.hp-(5+Math.floor(Math.random()*8))));state.health=Math.max(0,state.health-4);alert(text);addLog(`Природна катастрофа: ${text.toLowerCase()}. Загін постраждав.`);createEnemy('enemy');
   }else if(roll<.38){
     state.disease=Math.min(100,state.disease+12);state.infected=Math.min(people.length,state.infected+(Math.random()<.5?1:0));
-    const daily=people[Math.floor(Math.random()*people.length)];daily.hp=Math.max(0,daily.hp-10);alert('НЕВІДОМЕ ЗАХВОРЮВАННЯ');addLog(`Лікарка: у загоні з[?25lявилися ознаки невідомої хвороби.`);
+    const daily=people[Math.floor(Math.random()*people.length)];daily.hp=Math.max(0,daily.hp-10);alert('НЕВІДОМЕ ЗАХВОРЮВАННЯ');addLog("Лікарка: у загоні з'явилися ознаки невідомої хвороби.");
   }else if(roll<.50){
     state.threat=Math.min(4,state.threat+1);state.chaos=Math.min(100,state.chaos+10);createEnemy(Math.random()<.25?'boss':'enemy');alert("ЗОМБІ-ПРОРОСТАННЯ");addLog('Виявлено випадкову групу заражених людей: правила виживання змінилися.');
   }else if(roll<.62){
@@ -962,14 +978,26 @@ function randomIncident(){
     state.reputation=Math.max(0,state.reputation-4);spawnNpc('hostile');alert('ВОРОЖИЙ ЗАГІН');addLog('Нейтральна група атакована іншими вижившими.');
   }
 }
+function passDay(){
+  state.day++;
+  state.food=Math.max(0,state.food-(state.foodStock>0?5:12));
+  state.foodStock=Math.max(0,state.foodStock-2);
+  state.morale=Math.max(0,state.morale-2);
+  state.chaos=Math.min(100,state.chaos+2);
+  if(Math.random()<.28+state.day*.012)randomIncident();
+  if(Math.random()<.14+state.chaos*.002){state.threat=Math.min(4,state.threat+1);alert("РІВЕНЬ НЕБЕЗПЕКИ ЗРОС")}
+  const daily=people[Math.floor(Math.random()*people.length)];
+  daily.hp=Math.max(20,daily.hp-2);
+}
 function advance(){
-  if(state.ended)return;state.hours+=3;if(state.hours>=24){state.hours-=24;state.day++;
-    state.food=Math.max(0,state.food-(state.foodStock>0?5:12));state.foodStock=Math.max(0,state.foodStock-2);state.morale=Math.max(0,state.morale-2);state.chaos=Math.min(100,state.chaos+2);
-    if(Math.random()<.28+state.day*.012)randomIncident();
-    if(Math.random()<.14+state.chaos*.002){state.threat=Math.min(4,state.threat+1);alert("РІВЕНЬ НЕБЕЗПЕКИ ЗРОС")} 
-    const daily=people[Math.floor(Math.random()*people.length)];daily.hp=Math.max(20,daily.hp-2);
-  }
+  if(state.ended)return;
+  state.hours+=3;
+  if(state.hours>=24){state.hours-=24;passDay()}
   checkAchievements();update();checkEnd();
+}
+function advanceMissionTime(hours){
+  state.hours+=hours;
+  while(state.hours>=24){state.hours-=24;passDay()}
 }
 function move(d){if(state.paused||state.ended)return;state.x=Math.max(3,Math.min(91,state.x+d));update()}
 function tapFeedback(ms=8){if(navigator.vibrate){try{navigator.vibrate(ms)}catch(_){}}}
@@ -1008,16 +1036,74 @@ function combat(){
   if(Math.random()< (boss?.60:.45)){state.health=Math.max(0,state.health-(boss?25:12));people[0].hp=Math.max(0,people[0].hp-(boss?18:8));alert('КОНТАКТ ПІД ВОГНЕМ — ЗАГІН ПОСТРАДАВ')}
   else{state.reputation+=3;unlockAchievement(boss?'Бос відбитий':'Перша оборона',boss?'критична загроза нейтралізована':'загін відбив напад');addLog(boss?'Бос-загрозу нейтралізовано.':'Загрозу відбито.');alert('ЗАГРОЗА НЕЙТРАЛІЗОВАНА')}
 }
+let missionSelection=[];
+let selectedMission=null;
+const missions=[
+  {id:'mine',name:'ШАХТА НА БЛАКИТНІЙ ГОРІ',text:'Дослідити покинуту шахту й перевірити укриття під нею.',risk:'Помірний · вороги та обвали',loot:'Пальне +4, матеріали +1',hours:9,resource:'fuel'},
+  {id:'shelter',name:'ЗАХИСНИЙ БУНКЕР',text:'Підняти запаси із старого державного укриття.',risk:'Високий · хвороба або заражені',loot:'Їжа +8, патрони +6, лікування інфекції',hours:12,resource:'food'},
+  {id:'caravan',name:'КАРАВАН РОЗВІДНИКІВ',text:'Вийти на контакт із нейтральною фракцією або торгівцями.',risk:'Низький · невідомі наміри',loot:'Репутація +8, мораль +5, новий контакт',hours:6,resource:'reputation'}
+];
+function missionSuccessChance(mission,selected){
+  let chance=mission.id==='mine'?.68:mission.id==='shelter'?.48:.82;
+  selected.forEach(p=>{if(p.role==='Розвідниця')chance+=.12;if(p.role==='Інженер'&&mission.id==='mine')chance+=.12;if(p.role==='Лікарка'&&mission.id==='shelter')chance+=.12});
+  return Math.min(.95,chance);
+}
+function openMissions(){
+  if(state.paused||state.ended)return;
+  missionSelection=[];selectedMission=null;
+  document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>ПЛАНУВАННЯ ЗАВДАННЯ</h1><p>Оберіть місію, а потім від одного до двох членів загону. Час мине одразу; загін повернеться з результатом і можливими втратами.</p><div class="mission-list">${missions.map(m=>`<article class="mission-card" data-card="${m.id}"><h3>${m.name}</h3><p>${m.text}</p><div class="mission-meta"><span>Ризик: <strong>${m.risk}</strong></span><span>Можливі трофеї: <strong>${m.loot}</strong></span><span>Час: <strong>${m.hours} год</strong></span></div><button class="goal mission-start" data-mission="${m.id}">ОБРАТИ МІСІЮ</button></article>`).join('')}</div><div id="missionPicker"></div><button class="goal" id="closeMissions" style="margin-top:8px">ПОВЕРНУТИСЯ</button></div>`;
+  document.getElementById('modal').classList.add('show');
+  document.querySelectorAll('.mission-start').forEach(button=>button.addEventListener('click',()=>selectMission(button.dataset.mission)));
+  document.getElementById('closeMissions').addEventListener('click',()=>document.getElementById('modal').classList.remove('show'));
+}
+function selectMission(id){
+  const mission=missions.find(m=>m.id===id);
+  if(!mission)return;
+  selectedMission=id;
+  missionSelection=[];
+  document.querySelectorAll('.mission-card').forEach(card=>card.classList.toggle('selected',card.dataset.card===id));
+  const picker=document.getElementById('missionPicker');
+  picker.innerHTML=`<h3 style="margin:8px 0">КОГО ВІДПРАВИТИ? (1–2)</h3><div class="member-picker">${people.map((p,i)=>`<button class="member-choice" data-member="${i}" ${p.hp<=0?'disabled':''}>${p.name}<br>${p.role} · ${p.hp}%</button>`).join('')}</div><div id="missionChance" class="mission-meta">Оберіть учасників, щоб побачити шанс успіху.</div><button class="goal" id="sendMission" style="margin-top:4px" disabled>ОБЕРІТЬ УЧАСНИКІВ · ${mission.hours} ГОД</button>`;
+  const refreshPicker=()=>{
+    document.querySelectorAll('.member-choice').forEach((button,i)=>button.classList.toggle('selected',missionSelection.includes(i)));
+    const selected=missionSelection.map(i=>people[i]);
+    const send=document.getElementById('sendMission');
+    send.disabled=selected.length===0;
+    send.textContent=selected.length?`ВІДПРАВИТИ ${selected.length} · ${mission.hours} ГОД`:`ОБЕРІТЬ УЧАСНИКІВ · ${mission.hours} ГОД`;
+    document.getElementById('missionChance').textContent=selected.length?`Орієнтовний шанс успіху: ${Math.round(missionSuccessChance(mission,selected)*100)}% · наслідки невдачі: поранення та втрата морального духу.`:'Оберіть учасників, щоб побачити шанс успіху.';
+  };
+  document.querySelectorAll('.member-choice').forEach(button=>button.addEventListener('click',()=>{
+    const i=Number(button.dataset.member);
+    if(missionSelection.includes(i))missionSelection=missionSelection.filter(v=>v!==i);
+    else if(missionSelection.length<2)missionSelection.push(i);
+    refreshPicker();
+  }));
+  document.getElementById('sendMission').addEventListener('click',()=>sendMission(id));
+}
+function sendMission(id){
+  if(id!==selectedMission||!missionSelection.length)return;
+  const mission=missions.find(m=>m.id===id);
+  const selected=missionSelection.map(i=>people[i]).filter(p=>p&&p.hp>0);
+  if(!selected.length)return;
+  const won=Math.random()<missionSuccessChance(mission,selected);
+  advanceMissionTime(mission.hours);
+  selected.forEach(p=>{p.hp=Math.max(0,p.hp-(won?Math.floor(Math.random()*10):Math.floor(12+Math.random()*20)))});
+  if(won){
+    if(mission.resource==='fuel'){state.fuel+=4;state.resources++;addLog(`${selected.map(p=>p.name).join(' і ')} повернулися з шахти: +4 пальне, +1 матеріал.`)}
+    if(mission.resource==='food'){state.foodStock+=8;state.ammo+=6;state.infected=Math.max(0,state.infected-1);addLog(`${selected.map(p=>p.name).join(' і ')} розчистили укриття: +8 їжі, +6 патронів, рівень інфекції знижено.`)}
+    if(mission.resource==='reputation'){state.reputation+=8;state.contact++;state.morale=Math.min(100,state.morale+5);state.rescued++;addLog(`${selected.map(p=>p.name).join(' і ')} уклали угоду з караваном: +8 репутації, +5 моралі, новий контакт.`)}
+    alert('ЗАВДАННЯ ВИКОНАНО');
+  }else{
+    state.health=Math.max(0,state.health-10);state.morale=Math.max(0,state.morale-8);
+    state.chaos=Math.min(100,state.chaos+6);addLog(`Загін повернувся невдало: ${selected.map(p=>p.name).join(' і ')} постраждали.`);alert('ЗАВДАННЯ ПРОВАЛЕНО');
+  }
+  document.getElementById('modal').classList.remove('show');missionSelection=[];selectedMission=null;checkAchievements();update();renderMembers();checkEnd();
+}
 function action(kind){
   if(state.paused||state.ended)return;
   tapFeedback();
   if(kind==='left'||kind==='right')return;
-  if(kind==='scout'){advance();const roll=Math.random();
-    if(roll<.42){createEnemy(state.threat>2&&Math.random()<.3?'boss':'enemy');alert('РОЗВІДКА ВИЯВИЛА ВОРОГА');addLog('У секторі виявлено рух.');}
-    else if(roll<.72){state.foodStock+=4;state.resources++;addLog('Знайдено сховок: 4 їжі та корисна карта.');alert('ЗНАЙДЕНО РЕСУРСИ')}
-    else{state.reputation+=4;state.morale+=5;state.contact++;const npc=document.createElement('div');npc.className='npc friend';npc.style.left=(20+Math.random()*65)+'%';world.appendChild(npc);setTimeout(()=>npc.remove(),7000);addLog('Виявлена група нейтральних виживших.');alert('НЕЙТРАЛЬНИЙ КОНТАКТ')}
-  }
-  if(kind==='trade'){advance();if(state.ammo>=5){state.ammo-=5;state.foodStock+=6;state.reputation+=6;state.morale+=3;state.contact++;addLog('Обмінено патрони на їжу: створено безпечний маршрут.');alert('ТОРГОВИЙ МАРШРУТ ВСТАНОВЛЕНО')}else addLog('Недостатньо патронів для торгу.')}
+  if(kind==='missions'){openMissions();return}
   if(kind==='rest'){advance();state.health=Math.min(100,state.health+12);state.food=Math.max(0,state.food-6);state.morale=Math.min(100,state.morale+10);people.forEach(p=>p.hp=Math.min(100,p.hp+5));addLog('Загін відпочив і перезавантажив обладнання.')}
   if(kind==='combat')combat();
   checkAchievements();update();renderMembers();checkEnd();
@@ -1026,8 +1112,7 @@ window.addEventListener('keydown',e=>{
   const left=e.code==='KeyA'||e.key==='ArrowLeft',right=e.code==='KeyD'||e.key==='ArrowRight';
   if(left||right){e.preventDefault();move(left?-3:3);return}
   if(e.repeat)return;
-  if(e.code==='KeyF'||e.key==='f'||e.key==='F')action('scout');
-  else if(e.code==='KeyT'||e.key==='t'||e.key==='T')action('trade');
+  if(e.code==='KeyF'||e.key==='f'||e.key==='F')action('missions');
   else if(e.code==='KeyR'||e.key==='r'||e.key==='R')action('rest');
   else if(e.code==='Space'||e.key===' '){e.preventDefault();action('combat')}
 });
