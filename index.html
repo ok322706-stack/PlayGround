@@ -132,6 +132,7 @@
     .health { background: #cc6a4b; }
     .food { background: #c5a54c; }
     .morale { background: #77b5a1; }
+    .rest { background: #8b94d5; }
 
     .right {
       min-width: 0;
@@ -890,6 +891,7 @@
       <div class="stat"><label>Здоров'я</label><div class="bar"><div id="health" class="fill health" style="width:100%"></div></div></div>
       <div class="stat"><label>Їжа</label><div class="bar"><div id="food" class="fill food" style="width:72%"></div></div></div>
       <div class="stat"><label>Дух</label><div class="bar"><div id="morale" class="fill morale" style="width:82%"></div></div></div>
+      <div class="stat"><label>Відпочинок</label><div class="bar"><div id="rest" class="fill rest" style="width:68%"></div></div></div>
     </div>
     <div class="right"><strong id="dayThreat">ЗАГРОЗА: НИЗЬКА</strong><span id="location">ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ 1</span></div>
   </header>
@@ -905,8 +907,9 @@
     <div class="members" id="members"></div>
     <div class="actions">
       <button class="action" data-action="missions" aria-label="Відправити групу на завдання" aria-keyshortcuts="F" title="F"><strong>◎</strong>Завдання</button>
-      <button class="action" data-action="combat" aria-label="Бій" aria-keyshortcuts="Space" title="Пробіл"><strong>✦</strong>Бій</button>
-      <button class="action" data-action="rest" aria-label="Відпочинок" aria-keyshortcuts="R" title="R"><strong>☾</strong>Привал</button>
+      <button class="action" data-action="development" aria-label="Розбудова" title="Розбудова"><strong>⌂</strong>Розбудова</button>
+      <button class="action" data-action="colonists" aria-label="Колоністи" title="Колоністи"><strong>♙</strong>Колоністи</button>
+      <button class="action" data-action="passTime" aria-label="Пропуск часу" title="Пропуск часу"><strong>⌛</strong>Пропуск часу</button>
     </div>
     <div class="craft">
       <h3>Запаси загону</h3>
@@ -924,14 +927,14 @@
   </div>
 </div>
 <script>
-const state={day:1,hours:8,health:100,food:72,morale:82,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0};
+const state={day:1,hours:8,health:100,food:72,morale:82,rest:68,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0};
 const world=document.getElementById('world'),leader=document.getElementById('leader'),log=document.getElementById('log'),warning=document.getElementById('warning');
 const people=[{name:'МАРКО',role:'Лідер',hp:100},{name:'Олена',role:'Лікарка',hp:88},{name:'Тарас',role:'Інженер',hp:76},{name:'Соня',role:'Розвідниця',hp:92}];
 function renderMembers(){document.getElementById('members').innerHTML=people.map((p,i)=>`<div class="member ${i===0?'active':''}"><b>${p.name}</b><i>${p.role} · ${p.hp}%</i></div>`).join('')}
 function addLog(t){const d=document.createElement('div');d.textContent=t;log.prepend(d);while(log.children.length>6)log.lastChild.remove()}
 function alert(t){warning.textContent=t;warning.classList.add('show');clearTimeout(alert.timer);alert.timer=setTimeout(()=>warning.classList.remove('show'),2400)}
 function update(){
-  document.getElementById('health').style.width=Math.max(0,state.health)+'%';document.getElementById('food').style.width=Math.max(0,state.food)+'%';document.getElementById('morale').style.width=Math.max(0,state.morale)+'%';
+  document.getElementById('health').style.width=Math.max(0,state.health)+'%';document.getElementById('food').style.width=Math.max(0,state.food)+'%';document.getElementById('morale').style.width=Math.max(0,state.morale)+'%';document.getElementById('rest').style.width=Math.max(0,state.rest)+'%';
   document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;
   leader.style.left=state.x+'%';document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00`;
   document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'} · ХАОС ${state.chaos}%`;
@@ -1071,19 +1074,55 @@ function sendMission(id){
   }
   document.getElementById('modal').classList.remove('show');missionSelection=[];selectedMission=null;checkAchievements();update();renderMembers();checkEnd();
 }
+function openDevelopment(){
+  if(state.paused||state.ended)return;
+  document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>РОЗБУДОВА</h1><p>Укрепіть сховище та спрямуйте ресурси загону на виживання.</p><div class="mission-list"><article class="mission-card"><h3>ПОШИРИТИ УКРИТТЯ</h3><p>Покращує запас їжі та захист загону.</p><button class="goal" id="expandShelter" ${state.fuel<2?'disabled':''}>ВИКОРИСТАТИ 2 ПАЛЬНОГО</button></article><article class="mission-card"><h3>ОРГАНІЗУВАТИ ОБОРОНУ</h3><p>Зменшує хаос і посилює готовність загону.</p><button class="goal" id="fortify" ${state.resources<1?'disabled':''}>ВИКОРИСТАТИ 1 МАТЕРІАЛ</button></article></div><button class="goal" id="closeDevelopment" style="margin-top:8px">ПОВЕРНУТИСЯ</button></div>`;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('closeDevelopment').addEventListener('click',()=>document.getElementById('modal').classList.remove('show'));
+  document.getElementById('expandShelter')?.addEventListener('click',()=>{if(state.fuel<2)return;state.fuel-=2;state.foodStock+=5;state.rest=Math.min(100,state.rest+8);addLog('Розбудовано укриття: +5 їжі та краще сховище.');document.getElementById('modal').classList.remove('show');update();renderMembers();checkAchievements();checkEnd()});
+  document.getElementById('fortify')?.addEventListener('click',()=>{if(state.resources<1)return;state.resources--;state.chaos=Math.max(0,state.chaos-12);state.morale=Math.min(100,state.morale+6);addLog('Загін організував оборону: хаос зменшено.');document.getElementById('modal').classList.remove('show');update();renderMembers();checkAchievements();checkEnd()});
+}
+function openColonists(){
+  if(state.paused||state.ended)return;
+  document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>КОЛОНІСТИ</h1><p>Події навколо загону: прийняти нових виживших або обмінятися припасами.</p><div class="mission-list"><article class="mission-card"><h3>ПРОСИТЬ ПРИЙНЯТТЯ</h3><p>Вимога їжі або патронів. Можлива нова підтримка.</p><button class="goal" id="helpColonists">ПОГОДИТИСЯ НА КОНТАКТ</button></article><article class="mission-card"><h3>ТОРГОВЕЛЬНА ЗУСТРІЧ</h3><p>Обміняти 4 одиниці їжі на 3 патрони.</p><button class="goal" id="tradeColonists" ${state.foodStock<4?'disabled':''}>ПРОВЕСТИ ОБМІН</button></article></div><button class="goal" id="closeColonists" style="margin-top:8px">ПОВЕРНУТИСЯ</button></div>`;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('closeColonists').addEventListener('click',()=>document.getElementById('modal').classList.remove('show'));
+  document.getElementById('helpColonists').addEventListener('click',()=>{state.reputation+=2;state.morale=Math.min(100,state.morale+4);state.contact++;addLog('Колоністи долучилися до нейтрального обмінного кола.');document.getElementById('modal').classList.remove('show');update();checkAchievements();checkEnd()});
+  document.getElementById('tradeColonists')?.addEventListener('click',()=>{if(state.foodStock<4)return;state.foodStock-=4;state.ammo+=3;state.reputation+=1;addLog('Колоністи: обмінено 4 їжі на 3 патрони.');document.getElementById('modal').classList.remove('show');update();checkAchievements();checkEnd()});
+}
+function openPassTime(){
+  if(state.paused||state.ended)return;
+  document.getElementById('modal').innerHTML=`<div class="panel"><h1>ПРОПУСК ЧАСУ</h1><p>Введіть кількість годин. Під час ночі відпочинок відновлюється в 1,5 раза ефективніше.</p><label for="hoursInput" style="display:block;margin:12px 0 6px;font-size:10px;letter-spacing:1px;color:#9ca8a1">КІЛЬКІСТЬ ГОДИН</label><input id="hoursInput" type="number" min="1" max="72" step="1" value="1" style="width:100%;box-sizing:border-box;padding:11px;border:1px solid #4c5b54;background:#1d2522;color:#dce5df"><div class="goals" style="grid-template-columns:1fr 1fr"><button class="goal" id="confirmPassTime">ПРОПУСТИТИ</button><button class="goal" id="closePassTime">СКАСУВАТИ</button></div></div>`;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('closePassTime').addEventListener('click',()=>document.getElementById('modal').classList.remove('show'));
+  document.getElementById('confirmPassTime').addEventListener('click',()=>{
+    const input=document.getElementById('hoursInput');const hours=Number(input.value);
+    if(!Number.isInteger(hours)||hours<1||hours>72){alert('ВВЕДІТЬ ЦІЛЕ ЧИСЛО ВІД 1 ДО 72');input.focus();return}
+    for(let i=0;i<hours;i++){
+      const night=state.hours>=21||state.hours<6;
+      state.hours++;
+      state.rest=Math.min(100,state.rest+(night?1.5:1));
+      state.rest=Math.max(0,state.rest-(night?.1:0));
+      if(state.hours>=24){state.hours-=24;passDay();}
+    }
+    people.forEach(p=>p.hp=Math.min(100,p.hp+(hours>=6?4:1)));
+    state.food=Math.max(0,state.food-Math.min(8,hours*.25));
+    addLog(`Пропущено ${hours} год. Зміни стану загону застосовано.`);
+    document.getElementById('modal').classList.remove('show');checkAchievements();update();renderMembers();checkEnd();
+  });
+}
 function action(kind){
   if(state.paused||state.ended)return;
   tapFeedback();
   if(kind==='missions'){openMissions();return}
-  if(kind==='rest'){advance();state.health=Math.min(100,state.health+12);state.food=Math.max(0,state.food-6);state.morale=Math.min(100,state.morale+10);people.forEach(p=>p.hp=Math.min(100,p.hp+5));addLog('Загін відпочив і перезавантажив обладнання.')}
-  if(kind==='combat')combat();
+  if(kind==='development'){openDevelopment();return}
+  if(kind==='colonists'){openColonists();return}
+  if(kind==='passTime'){openPassTime();return}
   checkAchievements();update();renderMembers();checkEnd();
 }
 window.addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.code==='KeyF'||e.key==='f'||e.key==='F')action('missions');
-  else if(e.code==='KeyR'||e.key==='r'||e.key==='R')action('rest');
-  else if(e.code==='Space'||e.key===' '){e.preventDefault();action('combat')}
 });
 document.querySelectorAll('.action').forEach(button=>{
   const kind=button.dataset.action;
