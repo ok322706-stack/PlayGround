@@ -981,19 +981,23 @@
   </div>
 </div>
 <script>
-const state={day:1,hours:8,health:100,food:72,morale:82,rest:68,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0,built:{house:false,tower:false,workshop:false,garden:false,medical:false}};
+const state={day:1,hours:8,health:100,food:72,morale:82,rest:68,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0,processedMissions:[],built:{house:false,tower:false,workshop:false,garden:false,medical:false}};
 const world=document.getElementById('world'),leader=document.getElementById('leader'),log=document.getElementById('log'),warning=document.getElementById('warning');
 const people=[
-  {name:'МАРКО',role:'Лідер',hp:100,morale:82,strength:78,mind:86,job:'reserve'},
-  {name:'Олена',role:'Лікарка',hp:88,morale:76,strength:58,mind:92,job:'medical'},
-  {name:'Тарас',role:'Інженер',hp:76,morale:68,strength:84,mind:88,job:'workshop'},
-  {name:'Соня',role:'Розвідниця',hp:92,morale:80,strength:72,mind:74,job:'scout'}
+  {name:'МАРКО',role:'Лідер',hp:100,morale:82,strength:78,mind:86,job:'reserve',awayUntil:0,mission:null},
+  {name:'Олена',role:'Лікарка',hp:88,morale:76,strength:58,mind:92,job:'medical',awayUntil:0,mission:null},
+  {name:'Тарас',role:'Інженер',hp:76,morale:68,strength:84,mind:88,job:'workshop',awayUntil:0,mission:null},
+  {name:'Соня',role:'Розвідниця',hp:92,morale:80,strength:72,mind:74,job:'scout',awayUntil:0,mission:null}
 ];
 const jobs={reserve:'У резерві',guard:'Охорона',food:'Збирання їжі',workshop:'Майстерня',medical:'Медицина',scout:'Розвідка'};
-function renderMembers(){document.getElementById('members').innerHTML=people.map((p,i)=>`<div class="member ${i===0?'active':''}"><b>${p.name}</b><i>${p.role} · ${p.hp}%</i></div>`).join('')}
+function gameTotalHours(){return (state.day-1)*24+state.hours}
+function isAway(p){return p.awayUntil>0 && p.awayUntil>gameTotalHours()}
+function awayTimeLabel(p){if(!isAway(p))return '';const remaining=p.awayUntil-gameTotalHours();const days=Math.floor(remaining/24);const hours=remaining%24;return ` · У МІСІЇ${days?` ${days}д`:''}${hours?` ${hours}год`:''}`}
+function renderMembers(){document.getElementById('members').innerHTML=people.map((p,i)=>`<div class="member ${i===0?'active':''} ${isAway(p)?'away':''}"><b>${p.name}</b><i>${p.role} · ${p.hp}%${awayTimeLabel(p)}</i></div>`).join('')}
 function addLog(t){const d=document.createElement('div');d.textContent=t;log.prepend(d);while(log.children.length>6)log.lastChild.remove()}
 function alert(t){warning.textContent=t;warning.classList.add('show');clearTimeout(alert.timer);alert.timer=setTimeout(()=>warning.classList.remove('show'),2400)}
 function update(){
+  checkMissionReturns();
   document.getElementById('health').style.width=Math.max(0,state.health)+'%';document.getElementById('food').style.width=Math.max(0,state.food)+'%';document.getElementById('morale').style.width=Math.max(0,state.morale)+'%';document.getElementById('rest').style.width=Math.max(0,state.rest)+'%';
   document.getElementById('builtHouse').classList.toggle('show',state.built.house);
   document.getElementById('builtTower').classList.toggle('show',state.built.tower);
@@ -1056,11 +1060,40 @@ function advance(){
   if(state.ended)return;
   state.hours+=3;
   if(state.hours>=24){state.hours-=24;passDay()}
+  checkMissionReturns();
   checkAchievements();update();checkEnd();
 }
 function advanceMissionTime(hours){
   state.hours+=hours;
   while(state.hours>=24){state.hours-=24;passDay()}
+  checkMissionReturns();
+}
+function checkMissionReturns(){
+  const now=gameTotalHours();
+  let returned=false;
+  people.forEach(p=>{
+    if(p.awayUntil>0&&p.awayUntil<=now){
+      const missionName=p.mission||'завдання';
+      const won=p.missionWon;
+      const resource=p.missionResource;
+      const missionInstance=p.missionInstance;
+      p.hp=Math.max(0,p.hp-(won?Math.floor(Math.random()*10):Math.floor(12+Math.random()*20)));
+      addLog(`${p.name} повернувся/повернулася з місії «${missionName}» — ${won?'успіх':'невдача'}.`);
+      p.awayUntil=0;p.mission=null;p.missionWon=undefined;p.missionResource=undefined;p.missionInstance=undefined;returned=true;
+      if(missionInstance&&!state.processedMissions.includes(missionInstance)){
+        state.processedMissions.push(missionInstance);
+        if(won&&resource){
+          if(resource==='fuel'){state.fuel+=4;state.resources++;addLog(`Завдання «${missionName}»: +4 пальне, +1 матеріал.`)}
+          if(resource==='food'){state.foodStock+=8;state.ammo+=6;state.infected=Math.max(0,state.infected-1);addLog(`Завдання «${missionName}»: +8 їжі, +6 патронів, інфекцію знижено.`)}
+          if(resource==='reputation'){state.reputation+=8;state.contact++;state.morale=Math.min(100,state.morale+5);state.rescued++;addLog(`Завдання «${missionName}»: +8 репутації, +5 моралі, новий контакт.`)}
+        }else if(!won){
+          state.health=Math.max(0,state.health-10);state.morale=Math.max(0,state.morale-8);state.chaos=Math.min(100,state.chaos+6);
+          addLog(`Завдання «${missionName}» провалено: загін постраждав.`);
+        }
+      }
+    }
+  });
+  if(returned){renderMembers();update()}
 }
 function tapFeedback(ms=8){if(navigator.vibrate){try{navigator.vibrate(ms)}catch(_){}}}
 function unlockAchievement(name,text){
@@ -1088,6 +1121,7 @@ function combat(){
 }
 let missionSelection=[];
 let selectedMission=null;
+let missionSequence=0;
 const missions=[
   {id:'mine',name:'ШАХТА НА БЛАКИТНІЙ ГОРІ',text:'Дослідити покинуту шахту й перевірити укриття під нею.',risk:'Помірний · вороги та обвали',loot:'Пальне +4, матеріали +1',hours:9,resource:'fuel'},
   {id:'shelter',name:'ЗАХИСНИЙ БУНКЕР',text:'Підняти запаси із старого державного укриття.',risk:'Високий · хвороба або заражені',loot:'Їжа +8, патрони +6, лікування інфекції',hours:12,resource:'food'},
@@ -1113,7 +1147,7 @@ function selectMission(id){
   missionSelection=[];
   document.querySelectorAll('.mission-card').forEach(card=>card.classList.toggle('selected',card.dataset.card===id));
   const picker=document.getElementById('missionPicker');
-  picker.innerHTML=`<h3 style="margin:8px 0">КОГО ВІДПРАВИТИ? (1–2)</h3><div class="member-picker">${people.map((p,i)=>`<button class="member-choice" data-member="${i}" ${p.hp<=0?'disabled':''}>${p.name}<br>${p.role} · ${p.hp}%</button>`).join('')}</div><div id="missionChance" class="mission-meta">Оберіть учасників, щоб побачити шанс успіху.</div><button class="goal" id="sendMission" style="margin-top:4px" disabled>ОБЕРІТЬ УЧАСНИКІВ · ${mission.hours} ГОД</button>`;
+  picker.innerHTML=`<h3 style="margin:8px 0">КОГО ВІДПРАВИТИ? (1–2)</h3><div class="member-picker">${people.map((p,i)=>`<button class="member-choice" data-member="${i}" ${p.hp<=0||isAway(p)?'disabled':''}>${p.name}<br>${p.role} · ${p.hp}%${isAway(p)?' · У МІСІЇ':''}</button>`).join('')}</div><div id="missionChance" class="mission-meta">Оберіть учасників, щоб побачити шанс успіху.</div><button class="goal" id="sendMission" style="margin-top:4px" disabled>ОБЕРІТЬ УЧАСНИКІВ · ${mission.hours} ГОД</button>`;
   const refreshPicker=()=>{
     document.querySelectorAll('.member-choice').forEach((button,i)=>button.classList.toggle('selected',missionSelection.includes(i)));
     const selected=missionSelection.map(i=>people[i]);
@@ -1133,20 +1167,14 @@ function selectMission(id){
 function sendMission(id){
   if(id!==selectedMission||!missionSelection.length)return;
   const mission=missions.find(m=>m.id===id);
-  const selected=missionSelection.map(i=>people[i]).filter(p=>p&&p.hp>0);
+  const selected=missionSelection.map(i=>people[i]).filter(p=>p&&p.hp>0&&!isAway(p));
   if(!selected.length)return;
   const won=Math.random()<missionSuccessChance(mission,selected);
-  advanceMissionTime(mission.hours);
-  selected.forEach(p=>{p.hp=Math.max(0,p.hp-(won?Math.floor(Math.random()*10):Math.floor(12+Math.random()*20)))});
-  if(won){
-    if(mission.resource==='fuel'){state.fuel+=4;state.resources++;addLog(`${selected.map(p=>p.name).join(' і ')} повернулися з шахти: +4 пальне, +1 матеріал.`)}
-    if(mission.resource==='food'){state.foodStock+=8;state.ammo+=6;state.infected=Math.max(0,state.infected-1);addLog(`${selected.map(p=>p.name).join(' і ')} розчистили укриття: +8 їжі, +6 патронів, рівень інфекції знижено.`)}
-    if(mission.resource==='reputation'){state.reputation+=8;state.contact++;state.morale=Math.min(100,state.morale+5);state.rescued++;addLog(`${selected.map(p=>p.name).join(' і ')} уклали угоду з караваном: +8 репутації, +5 моралі, новий контакт.`)}
-    alert('ЗАВДАННЯ ВИКОНАНО');
-  }else{
-    state.health=Math.max(0,state.health-10);state.morale=Math.max(0,state.morale-8);
-    state.chaos=Math.min(100,state.chaos+6);addLog(`Загін повернувся невдало: ${selected.map(p=>p.name).join(' і ')} постраждали.`);alert('ЗАВДАННЯ ПРОВАЛЕНО');
-  }
+  const returnHour=gameTotalHours()+mission.hours;
+  const missionInstance=++missionSequence;
+  selected.forEach(p=>{p.awayUntil=returnHour;p.mission=mission.name;p.missionWon=won;p.missionResource=mission.resource;p.missionInstance=missionInstance});
+  alert(`УЧАСНИКИ ВІДПРАВЛЕНІ · ПОВЕРНЕННЯ ЧЕРЕЗ ${mission.hours} ГОД`);
+  addLog(`${selected.map(p=>p.name).join(' і ')} вирушили в місію «${mission.name}» на ${mission.hours} год.`);
   document.getElementById('modal').classList.remove('show');missionSelection=[];selectedMission=null;checkAchievements();update();renderMembers();checkEnd();
 }
 function openDevelopment(){
@@ -1180,7 +1208,7 @@ function buildStructure(id){
 }
 function openColonists(){
   if(state.paused||state.ended)return;
-  const cards=people.map((p,i)=>`<article class="colonist-card ${p.hp<=0?'dead':''}"><div class="colonist-head"><strong>${p.name}</strong><span>${p.hp}% ЗДОР.</span></div><div class="colonist-stats"><div class="colonist-stat">СИЛА<b>${p.strength}</b></div><div class="colonist-stat">РОЗУМ<b>${p.mind}</b></div><div class="colonist-stat">ДУХ<b>${p.morale}</b></div></div><label for="job${i}" style="display:block;margin-bottom:4px;font-size:9px;color:#9ca8a1">РОЛЬ: ${p.role}</label><select id="job${i}" data-person="${i}" ${p.hp<=0?'disabled':''}>${Object.entries(jobs).map(([id,name])=>`<option value="${id}" ${p.job===id?'selected':''}>${name}</option>`).join('')}</select></article>`).join('');
+  const cards=people.map((p,i)=>`<article class="colonist-card ${p.hp<=0?'dead':''} ${isAway(p)?'away':''}"><div class="colonist-head"><strong>${p.name}</strong><span>${p.hp}% ЗДОР.</span></div><div class="colonist-stats"><div class="colonist-stat">СИЛА<b>${p.strength}</b></div><div class="colonist-stat">РОЗУМ<b>${p.mind}</b></div><div class="colonist-stat">ДУХ<b>${p.morale}</b></div></div><label for="job${i}" style="display:block;margin-bottom:4px;font-size:9px;color:#9ca8a1">РОЛЬ: ${p.role}${isAway(p)?' · У МІСІЇ':''}</label><select id="job${i}" data-person="${i}" ${p.hp<=0||isAway(p)?'disabled':''}>${Object.entries(jobs).map(([id,name])=>`<option value="${id}" ${p.job===id?'selected':''}>${name}</option>`).join('')}</select></article>`).join('');
   document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>КОЛОНІСТИ</h1><p>Оберіть роботу для кожного вижившого. Призначення спрацьовує щодня без миттєвого витрачання часу.</p><div class="colonist-grid">${cards}</div><div class="mission-list" style="grid-template-columns:repeat(2,minmax(0,1fr))"><article class="mission-card"><h3>ПРОСИТЬ ПРИЙНЯТТЯ</h3><p>Підтримати репутацію загону й нейтральний контакт.</p><button class="goal" id="helpColonists">ПІДТРИМАТИ КОНТАКТ</button></article><article class="mission-card"><h3>ТОРГОВЕЛЬНА ЗУСТРІЧ</h3><p>Обміняти 4 одиниці їжі на 3 патрони.</p><button class="goal" id="tradeColonists" ${state.foodStock<4?'disabled':''}>ПРОВЕСТИ ОБМІН</button></article></div><button class="goal" id="closeColonists" style="margin-top:8px">ЗБЕРЕГТИ Й ПОВЕРНУТИСЯ</button></div>`;
   document.getElementById('modal').classList.add('show');
   document.querySelectorAll('.colonist-card select').forEach(select=>select.addEventListener('change',()=>{const i=Number(select.dataset.person);people[i].job=select.value;addLog(`${people[i].name}: призначено на «${jobs[select.value].toLowerCase()}».`);renderMembers()}));
@@ -1202,6 +1230,7 @@ function openPassTime(){
       state.rest=Math.min(100,state.rest+(night?1.5:1));
       state.rest=Math.max(0,state.rest-(night?.1:0));
       if(state.hours>=24){state.hours-=24;passDay();}
+      checkMissionReturns();
     }
     people.forEach(p=>p.hp=Math.min(100,p.hp+(hours>=6?4:1)));
     state.food=Math.max(0,state.food-Math.min(8,hours*.25));
