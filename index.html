@@ -1160,14 +1160,19 @@ function finishLoading(){
   }
 }
 
-setLoadingProgress(document.readyState==='loading'?10:30);
+// Починаємо з явно видимого прогресу одразу після завантаження DOM лоадера.
+// Це не штучний таймер: подальше зростання прив’язане до реальних етапів init/load.
+setLoadingProgress(document.readyState==='loading'?18:30);
 if(document.readyState==='loading'){
   document.addEventListener('DOMContentLoaded',()=>setLoadingProgress(55),{once:true});
 }else{
   setLoadingProgress(55);
 }
 
-window.addEventListener('load',finishLoading,{once:true});
+window.addEventListener('load',()=>{
+  setLoadingProgress(92);
+  finishLoading();
+},{once:true});
 document.getElementById('zoomIn').addEventListener('click',()=>setWorldZoom(worldView.scale+.25));
 document.getElementById('zoomOut').addEventListener('click',()=>setWorldZoom(worldView.scale-.25));
 document.getElementById('zoomReset').addEventListener('click',()=>{worldView.x=0;worldView.y=0;setWorldZoom(1)});
@@ -1540,12 +1545,12 @@ document.querySelectorAll('.action').forEach(button=>{
 });
 document.getElementById('start').addEventListener('click',()=>{document.getElementById('modal').classList.remove('show');addLog('Радіо: урядові канали досі подають періодичні сигнали.');update()});
 document.getElementById('pause').addEventListener('click',event=>{if(state.ended)return;tapFeedback();state.paused=!state.paused;alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА');event.currentTarget.blur()});
-setLoadingProgress(75);
+setLoadingProgress(72);
 renderMembers();update();addLog('Загін висадився на околиці міста.');addLog('Керування: натисніть «Завдання», щоб обрати місію й загін.');
-setLoadingProgress(88);
+setLoadingProgress(86);
 appReady=true;
 requestAnimationFrame(()=>{
-  setLoadingProgress(95);
+  setLoadingProgress(96);
   finishLoading();
 });
 setInterval(()=>{if(!state.paused&&!state.ended){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();checkAchievements();update()}},1500);
