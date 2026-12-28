@@ -167,6 +167,12 @@
       background: linear-gradient(#728a88 0%, #66796e 22%, #3d4a3a 22.2%, #26382e 28%, #1b211a 100%);
       transition: background 1.2s ease, filter 1.2s ease;
     }
+    #worldViewport {
+      position: absolute;
+      inset: 0;
+      transform-origin: 50% 50%;
+      will-change: transform;
+    }
     .world.night { filter: brightness(.58) saturate(.72) contrast(1.08); }
     .world.dusk { filter: brightness(.78) sepia(.12) saturate(.78); }
 
@@ -193,6 +199,66 @@
     }
     .world.night .sun { opacity: .12; transform: translate(340%, -20%) scale(.58); }
     .world.dawn .sun { opacity: .75; transform: translate(80%, 45%) scale(.78); }
+
+    .zoom-controls {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+      z-index: 20;
+      display: grid;
+      grid-template-columns: 38px;
+      gap: 6px;
+    }
+    .zoom-controls button {
+      width: 38px;
+      height: 38px;
+      border: 1px solid #526159;
+      border-radius: 4px;
+      background: rgba(22, 28, 25, .88);
+      color: #d8bf78;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0,0,0,.25);
+      touch-action: manipulation;
+    }
+    .zoom-controls button:active { background: #536158; }
+
+    .overstructure {
+      position: absolute;
+      z-index: 3;
+      height: 38px;
+      background: #555d50;
+      border: 3px solid #30372f;
+      box-shadow: 0 5px 4px rgba(0,0,0,.28);
+    }
+    .overstructure span, .underground span {
+      position: absolute;
+      color: #d9c98e;
+      font-size: 7px;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+    .shelter-2 { left: 69%; bottom: 32%; width: 82px; }
+    .shelter-2 span { left: 20px; bottom: 11px; }
+    .antenna { right: 2%; top: 8%; width: 16px; height: 58px; background: #6b705f; }
+    .antenna::before { content:""; position:absolute; left:6px; top:-34px; width:3px; height:36px; background:#9da58f; box-shadow:0 0 8px #c0b97e; }
+    .antenna span { left:-9px; bottom:-13px; }
+
+    .underground {
+      position: absolute;
+      z-index: 5;
+      height: 42px;
+      bottom: 0;
+      background: #252d27;
+      border: 3px solid #171c18;
+      border-bottom: 0;
+      box-shadow: inset 0 8px rgba(101,105,79,.18), 0 -4px 8px rgba(0,0,0,.24);
+    }
+    .underground::after { content:""; position:absolute; left:20%; right:20%; top:-11px; height:11px; background:#596050; }
+    .underground span { left:10px; top:13px; }
+    .underground-a { left: 8%; width: 23%; }
+    .underground-b { left: 38%; width: 26%; }
+    .underground-c { right: 7%; width: 23%; }
 
     .cloud {
       position: absolute;
@@ -956,11 +1022,23 @@
     <div class="right"><strong id="dayThreat">ЗАГРОЗА: НИЗЬКА</strong><span id="location">ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ 1</span></div>
   </header>
   <main class="world" id="world">
+    <div id="worldViewport">
     <div class="sky"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div></div><div class="horizon"></div><div class="ground"></div>
     <div class="road"></div>
     <div class="city"><div class="building b1"></div><div class="building b2"></div><div class="building b3"></div><div class="building b4"></div></div>
     <div class="mine"></div><div class="bunker"></div><div id="builtHouse" class="built house"></div><div id="builtTower" class="built watchtower"></div><div id="builtWorkshop" class="built workshop"></div><div id="builtGarden" class="built garden"></div><div id="builtMedical" class="built medical"></div><div class="tree t1"></div><div class="tree t2"></div><div class="tree t3"></div>
+    <div class="overstructure shelter-2"><span>ОСЕЛЯ</span></div>
+    <div class="overstructure antenna"><span>РАДІО</span></div>
+    <div class="underground underground-a"><span>СХОВИЩЕ</span></div>
+    <div class="underground underground-b"><span>МАЙСТЕРНЯ-2</span></div>
+    <div class="underground underground-c"><span>АГРАРНА ЗОНА</span></div>
     <div id="leader" class="char leader"></div>
+    </div>
+    <div class="zoom-controls" aria-label="Масштабування світу">
+      <button id="zoomIn" type="button" aria-label="Наблизити">＋</button>
+      <button id="zoomOut" type="button" aria-label="Віддалити">−</button>
+      <button id="zoomReset" type="button" aria-label="Скинути масштаб">•</button>
+    </div>
     <div id="warning" class="warning"></div><div id="log" class="log"></div><button id="pause" class="pause" aria-label="Пауза">Ⅱ</button>
   </main>
   <footer class="bottom">
@@ -988,6 +1066,27 @@
   </div>
 </div>
 <script>
+const worldView={scale:1,x:0,y:0,pointers:new Map(),gestureDistance:0,panning:false,lastX:0,lastY:0};
+const worldViewport=document.getElementById('worldViewport');
+function clampWorldView(){
+  const min=1,max=2.5;
+  worldView.scale=Math.max(min,Math.min(max,worldView.scale));
+  const rect=world.getBoundingClientRect();
+  const limitX=Math.max(0,rect.width*(worldView.scale-1)/2);
+  const limitY=Math.max(0,rect.height*(worldView.scale-1)/2);
+  worldView.x=Math.max(-limitX,Math.min(limitX,worldView.x));
+  worldView.y=Math.max(-limitY,Math.min(limitY,worldView.y));
+  worldViewport.style.transform=`translate(${worldView.x}px, ${worldView.y}px) scale(${worldView.scale})`;
+}
+function setWorldZoom(next){worldView.scale=next;clampWorldView()}
+world.addEventListener('wheel',e=>{e.preventDefault();setWorldZoom(worldView.scale*Math.exp(-e.deltaY*.001));},{passive:false});
+world.addEventListener('pointerdown',e=>{worldView.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});world.setPointerCapture?.(e.pointerId);if(worldView.pointers.size===1){worldView.panning=true;worldView.lastX=e.clientX;worldView.lastY=e.clientY}else if(worldView.pointers.size===2){const p=[...worldView.pointers.values()];worldView.gestureDistance=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}});
+world.addEventListener('pointermove',e=>{if(!worldView.pointers.has(e.pointerId))return;worldView.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(worldView.pointers.size===2){const p=[...worldView.pointers.values()];const distance=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(worldView.gestureDistance){setWorldZoom(worldView.scale*(distance/worldView.gestureDistance))}worldView.gestureDistance=distance}else if(worldView.panning){const dx=e.clientX-worldView.lastX,dy=e.clientY-worldView.lastY;worldView.lastX=e.clientX;worldView.lastY=e.clientY;if(worldView.scale>1){worldView.x+=dx;worldView.y+=dy;clampWorldView()}}});
+world.addEventListener('pointerup',e=>{worldView.pointers.delete(e.pointerId);worldView.gestureDistance=0;if(worldView.pointers.size===0)worldView.panning=false});
+world.addEventListener('pointercancel',e=>{worldView.pointers.delete(e.pointerId);worldView.gestureDistance=0;if(worldView.pointers.size===0)worldView.panning=false});
+document.getElementById('zoomIn').addEventListener('click',()=>setWorldZoom(worldView.scale+.25));
+document.getElementById('zoomOut').addEventListener('click',()=>setWorldZoom(worldView.scale-.25));
+document.getElementById('zoomReset').addEventListener('click',()=>{worldView.x=0;worldView.y=0;setWorldZoom(1)});
 const state={day:1,hours:8,health:100,food:72,morale:82,rest:68,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0,processedMissions:[],built:{house:false,tower:false,workshop:false,garden:false,medical:false}};
 const world=document.getElementById('world'),leader=document.getElementById('leader'),log=document.getElementById('log'),warning=document.getElementById('warning');
 const professions=[
