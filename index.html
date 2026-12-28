@@ -667,6 +667,16 @@
     .member-choice { min-height:42px; padding:7px; border:1px solid #4b5952; border-radius:4px; background:#29332f; font-size:10px; }
     .member-choice.selected { border-color:var(--gold); background:#464635; }
     .member-choice:disabled { opacity:.38; }
+    .colonist-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:10px 0 12px; }
+    .colonist-card { min-width:0; padding:9px; border:1px solid #425047; border-radius:4px; background:#222a27; }
+    .colonist-card.dead { opacity:.45; }
+    .colonist-head { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px; }
+    .colonist-head strong { color:#dfe7e1; font-size:12px; }
+    .colonist-head span { color:#e7d69a; font-size:11px; }
+    .colonist-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-bottom:7px; }
+    .colonist-stat { padding:5px 3px; border:1px solid #37463f; background:#1b2320; font-size:9px; color:#aeb9b3; }
+    .colonist-stat b { display:block; color:#e4eadf; font-size:10px; }
+    .colonist-card select { width:100%; min-height:34px; padding:5px 7px; border:1px solid #4b5952; border-radius:3px; background:#29332f; color:#dce5df; font-size:10px; }
 
     .panel {
       width: min(100%, 440px);
@@ -851,6 +861,9 @@
       .mission-list { grid-template-columns:1fr; max-height:46vh; overflow:auto; }
       .mission-card p { min-height:0; }
       .member-picker { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .colonist-grid { grid-template-columns:1fr; max-height:46vh; overflow:auto; padding-right:2px; }
+      .colonist-card { padding:8px; }
+      .colonist-stat { font-size:8.5px; }
       .goals { grid-template-columns: 1fr; gap: 6px; margin-top: 14px; }
       .goal { padding: 10px 8px; font-size: 12px; }
     }
@@ -970,7 +983,13 @@
 <script>
 const state={day:1,hours:8,health:100,food:72,morale:82,rest:68,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0,built:{house:false,tower:false,workshop:false,garden:false,medical:false}};
 const world=document.getElementById('world'),leader=document.getElementById('leader'),log=document.getElementById('log'),warning=document.getElementById('warning');
-const people=[{name:'МАРКО',role:'Лідер',hp:100},{name:'Олена',role:'Лікарка',hp:88},{name:'Тарас',role:'Інженер',hp:76},{name:'Соня',role:'Розвідниця',hp:92}];
+const people=[
+  {name:'МАРКО',role:'Лідер',hp:100,morale:82,strength:78,mind:86,job:'reserve'},
+  {name:'Олена',role:'Лікарка',hp:88,morale:76,strength:58,mind:92,job:'medical'},
+  {name:'Тарас',role:'Інженер',hp:76,morale:68,strength:84,mind:88,job:'workshop'},
+  {name:'Соня',role:'Розвідниця',hp:92,morale:80,strength:72,mind:74,job:'scout'}
+];
+const jobs={reserve:'У резерві',guard:'Охорона',food:'Збирання їжі',workshop:'Майстерня',medical:'Медицина',scout:'Розвідка'};
 function renderMembers(){document.getElementById('members').innerHTML=people.map((p,i)=>`<div class="member ${i===0?'active':''}"><b>${p.name}</b><i>${p.role} · ${p.hp}%</i></div>`).join('')}
 function addLog(t){const d=document.createElement('div');d.textContent=t;log.prepend(d);while(log.children.length>6)log.lastChild.remove()}
 function alert(t){warning.textContent=t;warning.classList.add('show');clearTimeout(alert.timer);alert.timer=setTimeout(()=>warning.classList.remove('show'),2400)}
@@ -1018,10 +1037,20 @@ function passDay(){
   state.foodStock=Math.max(0,state.foodStock-2);
   state.morale=Math.max(0,state.morale-2);
   state.chaos=Math.min(100,state.chaos+2);
+
+  people.forEach(p=>{
+    if(p.hp<=0)return;
+    if(p.job==='guard'){state.chaos=Math.max(0,state.chaos-4);p.morale=Math.min(100,p.morale+(p.strength>=75?2:1));p.hp=Math.max(0,p.hp-1)}
+    if(p.job==='food'){state.foodStock+=Math.max(1,Math.floor(p.strength/35));p.hp=Math.max(0,p.hp-1)}
+    if(p.job==='workshop'){if(state.built.workshop){state.ammo+=2;state.resources++}else{state.ammo+=1};p.hp=Math.max(0,p.hp-1)}
+    if(p.job==='medical'){people.forEach(colonist=>colonist.hp=Math.min(100,colonist.hp+Math.max(2,Math.floor(p.mind/25))));state.disease=Math.max(0,state.disease-8)}
+    if(p.job==='scout'){state.reputation+=1;p.morale=Math.min(100,p.morale+2);p.hp=Math.max(0,p.hp-2)}
+  });
+
   if(Math.random()<.28+state.day*.012)randomIncident();
   if(Math.random()<.14+state.chaos*.002){state.threat=Math.min(4,state.threat+1);alert("РІВЕНЬ НЕБЕЗПЕКИ ЗРОС")}
   const daily=people[Math.floor(Math.random()*people.length)];
-  daily.hp=Math.max(20,daily.hp-2);
+  if(daily.hp>0)daily.hp=Math.max(20,daily.hp-2);
 }
 function advance(){
   if(state.ended)return;
@@ -1151,8 +1180,10 @@ function buildStructure(id){
 }
 function openColonists(){
   if(state.paused||state.ended)return;
-  document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>КОЛОНІСТИ</h1><p>Події навколо загону: прийняти нових виживших або обмінятися припасами.</p><div class="mission-list"><article class="mission-card"><h3>ПРОСИТЬ ПРИЙНЯТТЯ</h3><p>Вимога їжі або патронів. Можлива нова підтримка.</p><button class="goal" id="helpColonists">ПОГОДИТИСЯ НА КОНТАКТ</button></article><article class="mission-card"><h3>ТОРГОВЕЛЬНА ЗУСТРІЧ</h3><p>Обміняти 4 одиниці їжі на 3 патрони.</p><button class="goal" id="tradeColonists" ${state.foodStock<4?'disabled':''}>ПРОВЕСТИ ОБМІН</button></article></div><button class="goal" id="closeColonists" style="margin-top:8px">ПОВЕРНУТИСЯ</button></div>`;
+  const cards=people.map((p,i)=>`<article class="colonist-card ${p.hp<=0?'dead':''}"><div class="colonist-head"><strong>${p.name}</strong><span>${p.hp}% ЗДОР.</span></div><div class="colonist-stats"><div class="colonist-stat">СИЛА<b>${p.strength}</b></div><div class="colonist-stat">РОЗУМ<b>${p.mind}</b></div><div class="colonist-stat">ДУХ<b>${p.morale}</b></div></div><label for="job${i}" style="display:block;margin-bottom:4px;font-size:9px;color:#9ca8a1">РОЛЬ: ${p.role}</label><select id="job${i}" data-person="${i}" ${p.hp<=0?'disabled':''}>${Object.entries(jobs).map(([id,name])=>`<option value="${id}" ${p.job===id?'selected':''}>${name}</option>`).join('')}</select></article>`).join('');
+  document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>КОЛОНІСТИ</h1><p>Оберіть роботу для кожного вижившого. Призначення спрацьовує щодня без миттєвого витрачання часу.</p><div class="colonist-grid">${cards}</div><div class="mission-list" style="grid-template-columns:repeat(2,minmax(0,1fr))"><article class="mission-card"><h3>ПРОСИТЬ ПРИЙНЯТТЯ</h3><p>Підтримати репутацію загону й нейтральний контакт.</p><button class="goal" id="helpColonists">ПІДТРИМАТИ КОНТАКТ</button></article><article class="mission-card"><h3>ТОРГОВЕЛЬНА ЗУСТРІЧ</h3><p>Обміняти 4 одиниці їжі на 3 патрони.</p><button class="goal" id="tradeColonists" ${state.foodStock<4?'disabled':''}>ПРОВЕСТИ ОБМІН</button></article></div><button class="goal" id="closeColonists" style="margin-top:8px">ЗБЕРЕГТИ Й ПОВЕРНУТИСЯ</button></div>`;
   document.getElementById('modal').classList.add('show');
+  document.querySelectorAll('.colonist-card select').forEach(select=>select.addEventListener('change',()=>{const i=Number(select.dataset.person);people[i].job=select.value;addLog(`${people[i].name}: призначено на «${jobs[select.value].toLowerCase()}».`);renderMembers()}));
   document.getElementById('closeColonists').addEventListener('click',()=>document.getElementById('modal').classList.remove('show'));
   document.getElementById('helpColonists').addEventListener('click',()=>{state.reputation+=2;state.morale=Math.min(100,state.morale+4);state.contact++;addLog('Колоністи долучилися до нейтрального обмінного кола.');document.getElementById('modal').classList.remove('show');update();checkAchievements();checkEnd()});
   document.getElementById('tradeColonists')?.addEventListener('click',()=>{if(state.foodStock<4)return;state.foodStock-=4;state.ammo+=3;state.reputation+=1;addLog('Колоністи: обмінено 4 їжі на 3 патрони.');document.getElementById('modal').classList.remove('show');update();checkAchievements();checkEnd()});
