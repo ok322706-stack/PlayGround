@@ -970,6 +970,7 @@
       <div class="slot"><span>Їжа</span><span id="foodCount">18</span></div>
       <div class="slot"><span>Патрони</span><span id="ammoCount">24</span></div>
       <div class="slot"><span>Паливо</span><span id="fuelCount">6</span></div>
+      <div class="slot"><span>Матеріали</span><span id="resourceCount">0</span></div>
     </div>
   </footer>
   <div id="modal" class="modal show">
@@ -1004,7 +1005,7 @@ function update(){
   document.getElementById('builtWorkshop').classList.toggle('show',state.built.workshop);
   document.getElementById('builtGarden').classList.toggle('show',state.built.garden);
   document.getElementById('builtMedical').classList.toggle('show',state.built.medical);
-  document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;
+  document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;document.getElementById('resourceCount').textContent=state.resources;
   leader.style.left=state.x+'%';document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00`;
   document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'} · ХАОС ${state.chaos}%`;
 }
@@ -1080,6 +1081,19 @@ function checkMissionReturns(){
       p.hp=Math.max(0,p.hp-(won?Math.floor(Math.random()*10):Math.floor(12+Math.random()*20)));
       addLog(`${p.name} повернувся/повернулася з місії «${missionName}» — ${won?'успіх':'невдача'}.`);
       p.awayUntil=0;p.mission=null;p.missionWon=undefined;p.missionResource=undefined;p.missionInstance=undefined;returned=true;
+      if(p.buildingId){
+        const buildingId=p.buildingId;p.buildingId=undefined;
+        if(!state.built[buildingId]){
+          state.built[buildingId]=true;
+          if(buildingId==='house'){state.rest=Math.min(100,state.rest+20);state.morale=Math.min(100,state.morale+8);people.forEach(colonist=>colonist.hp=Math.min(100,colonist.hp+5))}
+          if(buildingId==='tower'){state.chaos=Math.max(0,state.chaos-18);state.threat=Math.max(1,state.threat-1)}
+          if(buildingId==='workshop'){state.ammo+=4;state.resources++;state.rest=Math.min(100,state.rest+5)}
+          if(buildingId==='garden'){state.foodStock+=6;state.food=Math.min(100,state.food+8)}
+          if(buildingId==='medical'){people.forEach(colonist=>colonist.hp=Math.min(100,colonist.hp+18));state.health=Math.min(100,state.health+12);state.disease=Math.max(0,state.disease-20);state.infected=0}
+          addLog(`Будівництво завершено: ${buildingId==='house'?'житло':buildingId==='tower'?'спостережна вежа':buildingId==='workshop'?'майстерня':buildingId==='garden'?'город':'лікарня'} готові.`);
+          alert('БУДІВЛЯ ГОТОВА');
+        }
+      }
       if(missionInstance&&!state.processedMissions.includes(missionInstance)){
         state.processedMissions.push(missionInstance);
         if(won&&resource){
@@ -1180,31 +1194,48 @@ function sendMission(id){
 function openDevelopment(){
   if(state.paused||state.ended)return;
   const buildings=[
-    {id:'house',name:'ЖИТЛО',desc:'Зменшує втому й дає загону притулок.',cost:'3 пального',disabled:state.built.house||state.fuel<3},
-    {id:'tower',name:'СПОСТЕРЕЖНА ВЕЖА',desc:'Зменшує хаос і підвищує безпеку.',cost:'2 пального',disabled:state.built.tower||state.fuel<2},
-    {id:'workshop',name:'МАЙСТЕРНЯ',desc:'Забезпечує ремонт і приносить матеріали.',cost:'2 пального',disabled:state.built.workshop||state.fuel<2},
-    {id:'garden',name:'ГОРОД',desc:'Щодня трохи поповнює запаси їжі.',cost:'1 матеріал',disabled:state.built.garden||state.resources<1},
-    {id:'medical',name:'ЛІКАРНЯ',desc:'Відновлює здоров’я учасникам загону.',cost:'2 матеріали',disabled:state.built.medical||state.resources<2}
+    {id:'house',name:'ЖИТЛО',desc:'Зменшує втому й дає загону притулок.',cost:'3 пального · 6 год',fuel:3,resources:0,hours:6,people:1,disabled:state.built.house||state.fuel<3},
+    {id:'tower',name:'СПОСТЕРЕЖНА ВЕЖА',desc:'Зменшує хаос і підвищує безпеку.',cost:'2 пального · 8 год',fuel:2,resources:0,hours:8,people:1,disabled:state.built.tower||state.fuel<2},
+    {id:'workshop',name:'МАЙСТЕРНЯ',desc:'Забезпечує ремонт і приносить матеріали.',cost:'2 пального · 10 год',fuel:2,resources:0,hours:10,people:2,disabled:state.built.workshop||state.fuel<2},
+    {id:'garden',name:'ГОРОД',desc:'Щодня трохи поповнює запаси їжі.',cost:'1 матеріал · 6 год',fuel:0,resources:1,hours:6,people:1,disabled:state.built.garden||state.resources<1},
+    {id:'medical',name:'ЛІКАРНЯ',desc:'Відновлює здоров’я учасникам загону.',cost:'2 матеріали · 12 год',fuel:0,resources:2,hours:12,people:2,disabled:state.built.medical||state.resources<2}
   ];
   document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>РОЗБУДОВА</h1><p>Оберіть споруду: побудовані будівлі одразу з’являться на мапі й дадуть постійні переваги.</p><div class="mission-list">${buildings.map(b=>`<article class="mission-card"><h3>${b.name}</h3><p>${b.desc}</p><div class="mission-meta"><span>Вартість: <strong>${b.cost}</strong></span><span>Стан: <strong>${state.built[b.id]?'Побудовано':'Доступно'}</strong></span></div><button class="goal build-button" data-build="${b.id}" ${b.disabled?'disabled':''}>${state.built[b.id]?'ПОБУДОВАНО':'ПОБУДУВАТИ'}</button></article>`).join('')}</div><button class="goal" id="closeDevelopment" style="margin-top:8px">ПОВЕРНУТИСЯ</button></div>`;
   document.getElementById('modal').classList.add('show');
   document.getElementById('closeDevelopment').addEventListener('click',()=>document.getElementById('modal').classList.remove('show'));
   document.querySelectorAll('.build-button').forEach(button=>button.addEventListener('click',()=>buildStructure(button.dataset.build)));
 }
+let buildingSelection=[];
+let selectedBuilding=null;
 function buildStructure(id){
   if(state.built[id])return;
-  const requirements={house:[3,0],tower:[2,0],workshop:[2,0],garden:[0,1],medical:[0,2]};
-  const [fuel,resources]=requirements[id]||[0,0];
-  if(state.fuel<fuel||state.resources<resources){alert('НЕДОСТАТНЬО РЕСУРСІВ');return}
-  state.fuel-=fuel;state.resources-=resources;state.built[id]=true;
-  if(id==='house'){state.rest=Math.min(100,state.rest+20);state.morale=Math.min(100,state.morale+8);people.forEach(p=>p.hp=Math.min(100,p.hp+5))}
-  if(id==='tower'){state.chaos=Math.max(0,state.chaos-18);state.threat=Math.max(1,state.threat-1)}
-  if(id==='workshop'){state.ammo+=4;state.resources++;state.rest=Math.min(100,state.rest+5)}
-  if(id==='garden'){state.foodStock+=6;state.food=Math.min(100,state.food+8)}
-  if(id==='medical'){people.forEach(p=>p.hp=Math.min(100,p.hp+18));state.health=Math.min(100,state.health+12);state.disease=Math.max(0,state.disease-20);state.infected=0}
-  addLog(`Побудовано: ${id==='house'?'житло':id==='tower'?'спостережну вежу':id==='workshop'?'майстерню':id==='garden'?'город':'лікарню'}.`);
-  alert('БУДІВЛЯ ПОБУДОВАНА');
-  document.getElementById('modal').classList.remove('show');update();renderMembers();checkAchievements();checkEnd();
+  const building={house:{fuel:3,resources:0,hours:6,people:1},tower:{fuel:2,resources:0,hours:8,people:1},workshop:{fuel:2,resources:0,hours:10,people:2},garden:{fuel:0,resources:1,hours:6,people:1},medical:{fuel:0,resources:2,hours:12,people:2}}[id];
+  if(!building)return;
+  if(state.fuel<building.fuel||state.resources<building.resources){alert('НЕДОСТАТНЬО РЕСУРСІВ');return}
+  buildingSelection=[];selectedBuilding={id,...building};
+  document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>БРИГАДА ДЛЯ БУДІВНИЦТВА</h1><p>Оберіть ${building.people===1?'одного вільного':'до двох вільних'} колоніста. Кожен учасник буде зайнятий до завершення робіт.</p><div class="member-picker">${people.map((p,i)=>`<button class="member-choice" data-builder="${i}" ${p.hp<=0||isAway(p)?'disabled':''}>${p.name}<br>${p.role} · ${p.hp}%${isAway(p)?' · У МІСІЇ':''}</button>`).join('')}</div><button class="goal" id="startBuilding" style="margin-top:8px" disabled>ОБЕРІТЬ БРИГАДУ · ${building.hours} ГОД</button><button class="goal" id="cancelBuilding" style="margin-top:6px">СКАСУВАТИ</button></div>`;
+  document.querySelectorAll('.member-choice').forEach(button=>button.addEventListener('click',()=>{
+    const i=Number(button.dataset.builder);
+    if(buildingSelection.includes(i))buildingSelection=buildingSelection.filter(v=>v!==i);
+    else if(buildingSelection.length<building.people)buildingSelection.push(i);
+    document.querySelectorAll('.member-choice').forEach((b,j)=>b.classList.toggle('selected',buildingSelection.includes(j)));
+    const start=document.getElementById('startBuilding');start.disabled=!buildingSelection.length;if(buildingSelection.length)start.textContent=`РОЗПОЧАТИ БУДІВНИЦТВО · ${building.hours} ГОД`;
+  }));
+  document.getElementById('cancelBuilding').addEventListener('click',()=>openDevelopment());
+  document.getElementById('startBuilding').addEventListener('click',()=>startBuilding());
+}
+function startBuilding(){
+  if(!selectedBuilding||!buildingSelection.length)return;
+  const selected=buildingSelection.map(i=>people[i]).filter(p=>p&&p.hp>0&&!isAway(p));
+  if(!selected.length)return;
+  const b=selectedBuilding;
+  if(state.fuel<b.fuel||state.resources<b.resources){alert('НЕДОСТАТНЬО РЕСУРСІВ');return}
+  const returnHour=gameTotalHours()+b.hours;
+  state.fuel-=b.fuel;state.resources-=b.resources;
+  selected.forEach(p=>{p.awayUntil=returnHour;p.mission=`будівництво: ${b.id}`;p.buildingId=b.id});
+  addLog(`${selected.map(p=>p.name).join(' і ')} розпочали будівництво «${b.id}» на ${b.hours} год.`);
+  alert('БУДІВНИЦТВО РОЗПОЧАТО');
+  document.getElementById('modal').classList.remove('show');buildingSelection=[];selectedBuilding=null;renderMembers();update();
 }
 function openColonists(){
   if(state.paused||state.ended)return;
