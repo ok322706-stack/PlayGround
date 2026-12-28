@@ -165,7 +165,10 @@
       overflow: hidden;
       touch-action: none;
       background: linear-gradient(#728a88 0%, #66796e 22%, #3d4a3a 22.2%, #26382e 28%, #1b211a 100%);
+      transition: background 1.2s ease, filter 1.2s ease;
     }
+    .world.night { filter: brightness(.58) saturate(.72) contrast(1.08); }
+    .world.dusk { filter: brightness(.78) sepia(.12) saturate(.78); }
 
     .sky {
       position: absolute;
@@ -186,7 +189,10 @@
       border-radius: 50%;
       background: #d5cf96;
       box-shadow: 0 0 30px #d6c984;
+      transition: transform 1.2s ease, background 1.2s ease, box-shadow 1.2s ease, opacity 1.2s ease;
     }
+    .world.night .sun { opacity: .12; transform: translate(340%, -20%) scale(.58); }
+    .world.dawn .sun { opacity: .75; transform: translate(80%, 45%) scale(.78); }
 
     .cloud {
       position: absolute;
@@ -1059,7 +1065,12 @@ function update(){
   document.getElementById('builtGarden').classList.toggle('show',state.built.garden);
   document.getElementById('builtMedical').classList.toggle('show',state.built.medical);
   document.getElementById('foodCount').textContent=state.foodStock;document.getElementById('ammoCount').textContent=state.ammo;document.getElementById('fuelCount').textContent=state.fuel;document.getElementById('resourceCount').textContent=state.resources;
-  leader.style.left=state.x+'%';document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00`;
+  leader.style.left=state.x+'%';
+  const phase=state.hours>=21||state.hours<6?'НІЧ':state.hours<12?'РАНОК':state.hours<18?'ДЕНЬ':'ВЕЧІР';
+  world.classList.toggle('night',phase==='НІЧ');
+  world.classList.toggle('dusk',phase==='ВЕЧІР');
+  world.classList.toggle('dawn',phase==='РАНОК');
+  document.getElementById('location').textContent=`ПРИМІСЬКА АВТОСТРАДА · ДЕНЬ ${state.day} · ${String(state.hours).padStart(2,'0')}:00 · ${phase}`;
   document.getElementById('dayThreat').textContent=`ЗАГРОЗА: ${state.threat===1?'НИЗЬКА':state.threat===2?'ПОМІРНА':state.threat===3?'ВИСОКА':'КРИТИЧНА'} · ХАОС ${state.chaos}%`;
 }
 function endGame(won,title,text){
