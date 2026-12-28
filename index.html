@@ -1138,22 +1138,36 @@ world.addEventListener('pointerdown',e=>{worldView.pointers.set(e.pointerId,{x:e
 world.addEventListener('pointermove',e=>{if(!worldView.pointers.has(e.pointerId))return;worldView.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(worldView.pointers.size===2){const p=[...worldView.pointers.values()];const distance=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(worldView.gestureDistance){setWorldZoom(worldView.scale*(distance/worldView.gestureDistance))}worldView.gestureDistance=distance}else if(worldView.panning){const dx=e.clientX-worldView.lastX,dy=e.clientY-worldView.lastY;worldView.lastX=e.clientX;worldView.lastY=e.clientY;if(worldView.scale>1){worldView.x+=dx;worldView.y+=dy;clampWorldView()}}});
 world.addEventListener('pointerup',e=>{worldView.pointers.delete(e.pointerId);worldView.gestureDistance=0;if(worldView.pointers.size===0)worldView.panning=false});
 world.addEventListener('pointercancel',e=>{worldView.pointers.delete(e.pointerId);worldView.gestureDistance=0;if(worldView.pointers.size===0)worldView.panning=false});
-function finishLoading(){
-  const screen=document.getElementById('loadingScreen');
-  const bar=document.getElementById('loadingBar');
-  let progress=8;
-  bar.style.width=progress+'%';
-  const timer=setInterval(()=>{
-    progress=Math.min(100,progress+(progress<75?9:3));
-    bar.style.width=progress+'%';
-    if(progress>=100){
-      clearInterval(timer);
-      setTimeout(()=>screen.classList.add('loaded'),180);
-    }
-  },65);
+const loadingScreen=document.getElementById('loadingScreen');
+const loadingBar=document.getElementById('loadingBar');
+let loadingProgress=0;
+let pageLoaded=false;
+let appReady=false;
+
+function setLoadingProgress(value){
+  loadingProgress=Math.max(loadingProgress,Math.min(100,Math.round(value)));
+  loadingBar.style.width=loadingProgress+'%';
 }
-if(document.readyState==='complete')finishLoading();
-else window.addEventListener('load',finishLoading,{once:true});
+
+function finishLoading(){
+  pageLoaded=true;
+  setLoadingProgress(pageLoaded&&appReady?100:90);
+  if(pageLoaded&&appReady){
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      setLoadingProgress(100);
+      setTimeout(()=>loadingScreen.classList.add('loaded'),180);
+    }));
+  }
+}
+
+setLoadingProgress(document.readyState==='loading'?10:30);
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',()=>setLoadingProgress(55),{once:true});
+}else{
+  setLoadingProgress(55);
+}
+
+window.addEventListener('load',finishLoading,{once:true});
 document.getElementById('zoomIn').addEventListener('click',()=>setWorldZoom(worldView.scale+.25));
 document.getElementById('zoomOut').addEventListener('click',()=>setWorldZoom(worldView.scale-.25));
 document.getElementById('zoomReset').addEventListener('click',()=>{worldView.x=0;worldView.y=0;setWorldZoom(1)});
@@ -1526,7 +1540,14 @@ document.querySelectorAll('.action').forEach(button=>{
 });
 document.getElementById('start').addEventListener('click',()=>{document.getElementById('modal').classList.remove('show');addLog('Радіо: урядові канали досі подають періодичні сигнали.');update()});
 document.getElementById('pause').addEventListener('click',event=>{if(state.ended)return;tapFeedback();state.paused=!state.paused;alert(state.paused?'ПАУЗА':'ГРА ВІДНОВЛЕНА');event.currentTarget.blur()});
+setLoadingProgress(75);
 renderMembers();update();addLog('Загін висадився на околиці міста.');addLog('Керування: натисніть «Завдання», щоб обрати місію й загін.');
+setLoadingProgress(88);
+appReady=true;
+requestAnimationFrame(()=>{
+  setLoadingProgress(95);
+  finishLoading();
+});
 setInterval(()=>{if(!state.paused&&!state.ended){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();checkAchievements();update()}},1500);
 </script>
 </body>
