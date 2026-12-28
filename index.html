@@ -1142,7 +1142,6 @@ world.addEventListener('pointercancel',e=>{worldView.pointers.delete(e.pointerId
 const loadingScreen=document.getElementById('loadingScreen');
 const loadingBar=document.getElementById('loadingBar');
 let loadingProgress=18;
-let pageLoaded=false;
 let appReady=false;
 
 function setLoadingProgress(value){
@@ -1151,18 +1150,17 @@ function setLoadingProgress(value){
   loadingBar.setAttribute('aria-valuenow', String(loadingProgress));
 }
 
-function finishLoading(){
-  pageLoaded=true;
-  setLoadingProgress(appReady?100:92);
-  if(appReady){
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      setLoadingProgress(100);
-      setTimeout(()=>loadingScreen.classList.add('loaded'),180);
-    }));
-  }
+function hideLoading(){
+  setLoadingProgress(100);
+  loadingScreen.classList.add('loaded');
 }
 
-// Реальні checkpoints завантаження: DOM, ініціалізація та window.load.
+function finishLoading(){
+  if(!appReady)return;
+  requestAnimationFrame(()=>requestAnimationFrame(hideLoading));
+}
+
+// Реальні checkpoints завантаження: DOM та перші кадри init.
 setLoadingProgress(18);
 if(document.readyState==='loading'){
   document.addEventListener('DOMContentLoaded',()=>setLoadingProgress(38),{once:true});
@@ -1171,9 +1169,13 @@ if(document.readyState==='loading'){
 }
 
 requestAnimationFrame(()=>setLoadingProgress(48));
+requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(appReady) return;
+  setLoadingProgress(62);
+}));
+
 window.addEventListener('load',()=>{
-  setLoadingProgress(92);
-  finishLoading();
+  setLoadingProgress(appReady?100:92);
 },{once:true});
 document.getElementById('zoomIn').addEventListener('click',()=>setWorldZoom(worldView.scale+.25));
 document.getElementById('zoomOut').addEventListener('click',()=>setWorldZoom(worldView.scale-.25));
@@ -1555,6 +1557,9 @@ requestAnimationFrame(()=>{
   setLoadingProgress(96);
   finishLoading();
 });
+
+// Резервне завершення, якщо пізні ресурси затримують подію window.load.
+setTimeout(hideLoading,2500);
 setInterval(()=>{if(!state.paused&&!state.ended){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();checkAchievements();update()}},1500);
 </script>
 </body>
