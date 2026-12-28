@@ -1292,20 +1292,39 @@ function randomIncident(){
     state.reputation=Math.max(0,state.reputation-4);spawnNpc('hostile');alert('ВОРОЖИЙ ЗАГІН');addLog('Нейтральна група атакована іншими вижившими.');
   }
 }
+function MissingByLiving(count){
+  return Math.min(30,4+count*3);
+}
 function passDay(){
   state.day++;
-  state.food=Math.max(0,state.food-(state.foodStock>0?5:12));
-  state.foodStock=Math.max(0,state.foodStock-2);
+  const living=people.filter(p=>p.hp>0&&!isAway(p)).length;
+  const foodNeeded=Math.max(1,living);
+
+  // Запас їжі — окремий ресурс; щодня загін споживає реалістичну порцію.
+  // Один запас = один раціон на одного колоніста на добу. При нестачі запасу
+  // стан їжі падає лише на решту добових раціонів, а не миттєво обнуляється.
+  if(state.foodStock>=foodNeeded){
+    state.foodStock-=foodNeeded;
+  }else{
+    const missing=foodNeeded-state.foodStock;
+    state.foodStock=0;
+    state.food=Math.max(0,state.food-MissingByLiving(missing));
+  }
+  if(state.foodStock>0)state.food=Math.min(100,state.food+1);
   state.morale=Math.max(0,state.morale-2);
   state.chaos=Math.min(100,state.chaos+2);
 
   const cookBonus=people.reduce((sum,p)=>sum+(p.job==='reserve'||p.job==='food'?professionBonus(p,'mind','food'):0),0);
   if(cookBonus){state.food=Math.min(100,state.food+Math.ceil(cookBonus/40));}
 
+  if(state.built.garden){
+    state.foodStock+=3;
+  }
+
   people.forEach(p=>{
-    if(p.hp<=0)return;
+    if(p.hp<=0||isAway(p))return;
     if(p.job==='guard'){const bonus=professionBonus(p,'strength','guard');state.chaos=Math.max(0,state.chaos-4-Math.floor(bonus/30));p.morale=Math.min(100,p.morale+(effectiveStat(p,'strength')>=75?2:1));p.hp=Math.max(0,p.hp-1)}
-    if(p.job==='food'){const bonus=professionBonus(p,'strength','food');state.foodStock+=Math.max(1,Math.floor(effectiveStat(p,'strength')/35)+Math.floor(bonus/30));p.hp=Math.max(0,p.hp-1)}
+    if(p.job==='food'){const bonus=professionBonus(p,'strength','food');const yieldPerWorker=Math.max(2,Math.floor(effectiveStat(p,'strength')/28)+Math.floor(bonus/25));state.foodStock+=yieldPerWorker;p.hp=Math.max(0,p.hp-1)}
     if(p.job==='workshop'){const bonus=professionBonus(p,'mind','workshop');if(state.built.workshop){state.ammo+=2+Math.floor(bonus/30);state.resources++}else{state.ammo+=1+Math.floor(bonus/40)};p.hp=Math.max(0,p.hp-1)}
     if(p.job==='medical'){const bonus=professionBonus(p,'mind','medical');people.forEach(colonist=>colonist.hp=Math.min(100,colonist.hp+Math.max(2,Math.floor(effectiveStat(p,'mind')/25)+Math.floor(bonus/40))));state.disease=Math.max(0,state.disease-8-Math.floor(bonus/20))}
     if(p.job==='scout'){const bonus=professionBonus(p,'mind','scout');state.reputation+=1+Math.floor(bonus/30);p.morale=Math.min(100,p.morale+2+Math.floor(bonus/30));p.hp=Math.max(0,p.hp-2)}
@@ -1560,7 +1579,7 @@ requestAnimationFrame(()=>{
 
 // Резервне завершення, якщо пізні ресурси затримують подію window.load.
 setTimeout(hideLoading,2500);
-setInterval(()=>{if(!state.paused&&!state.ended){state.food=Math.max(0,state.food-.12);if(state.food===0)checkEnd();checkAchievements();update()}},1500);
+setInterval(()=>{if(!state.paused&&!state.ended){checkAchievements();update()}},1500);
 </script>
 </body>
 </html>
