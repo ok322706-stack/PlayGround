@@ -1141,7 +1141,7 @@ world.addEventListener('pointerup',e=>{worldView.pointers.delete(e.pointerId);wo
 world.addEventListener('pointercancel',e=>{worldView.pointers.delete(e.pointerId);worldView.gestureDistance=0;if(worldView.pointers.size===0)worldView.panning=false});
 const loadingScreen=document.getElementById('loadingScreen');
 const loadingBar=document.getElementById('loadingBar');
-let loadingProgress=0;
+let loadingProgress=18;
 let pageLoaded=false;
 let appReady=false;
 
@@ -1153,8 +1153,8 @@ function setLoadingProgress(value){
 
 function finishLoading(){
   pageLoaded=true;
-  setLoadingProgress(pageLoaded&&appReady?100:90);
-  if(pageLoaded&&appReady){
+  setLoadingProgress(appReady?100:92);
+  if(appReady){
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       setLoadingProgress(100);
       setTimeout(()=>loadingScreen.classList.add('loaded'),180);
@@ -1162,15 +1162,15 @@ function finishLoading(){
   }
 }
 
-// Починаємо з явно видимого прогресу одразу після завантаження DOM лоадера.
-// Це не штучний таймер: подальше зростання прив’язане до реальних етапів init/load.
-setLoadingProgress(document.readyState==='loading'?18:30);
+// Реальні checkpoints завантаження: DOM, ініціалізація та window.load.
+setLoadingProgress(18);
 if(document.readyState==='loading'){
-  document.addEventListener('DOMContentLoaded',()=>setLoadingProgress(55),{once:true});
+  document.addEventListener('DOMContentLoaded',()=>setLoadingProgress(38),{once:true});
 }else{
-  setLoadingProgress(55);
+  setLoadingProgress(38);
 }
 
+requestAnimationFrame(()=>setLoadingProgress(48));
 window.addEventListener('load',()=>{
   setLoadingProgress(92);
   finishLoading();
