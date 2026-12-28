@@ -984,13 +984,66 @@
 <script>
 const state={day:1,hours:8,health:100,food:72,morale:82,rest:68,foodStock:18,ammo:24,fuel:6,x:38,paused:false,ended:false,threat:1,reputation:0,achievements:[],rescued:0,resources:0,contact:0,sense:'Самостійно віднайти сенс',disease:0,chaos:0,infected:0,processedMissions:[],built:{house:false,tower:false,workshop:false,garden:false,medical:false}};
 const world=document.getElementById('world'),leader=document.getElementById('leader'),log=document.getElementById('log'),warning=document.getElementById('warning');
+const professions=[
+  {name:'Лісник',effect:'Збирання їжі',stat:'strength',bonus:14},
+  {name:'Фермер',effect:'Збирання їжі',stat:'strength',bonus:12},
+  {name:'Мисливець',effect:'Місії на їжу',stat:'strength',bonus:14},
+  {name:'Кухар',effect:'Раціон загону',stat:'mind',bonus:10},
+  {name:'Механік',effect:'Майстерня',stat:'mind',bonus:16},
+  {name:'Інженер',effect:'Будівництво',stat:'mind',bonus:16},
+  {name:'Електрик',effect:'Паливо й майстерня',stat:'mind',bonus:12},
+  {name:'Лікар',effect:'Медицина',stat:'mind',bonus:18},
+  {name:'Хірург',effect:'Одужання',stat:'mind',bonus:16},
+  {name:'Фармацевт',effect:'Хвороби',stat:'mind',bonus:14},
+  {name:'Парамедик',effect:'Рятування пошкоджень',stat:'morale',bonus:12},
+  {name:'Вартовий',effect:'Охорона',stat:'strength',bonus:15},
+  {name:'Розвідник',effect:'Розвідка й репутація',stat:'mind',bonus:15},
+  {name:'Снайпер',effect:'Місії й небезпека',stat:'strength',bonus:14},
+  {name:'Стрілець',effect:'Оборона',stat:'strength',bonus:12},
+  {name:'Гончар',effect:'Матеріали й ремонт',stat:'mind',bonus:10},
+  {name:'Столярувальник',effect:'Будівництво',stat:'strength',bonus:12},
+  {name:'Шахтар',effect:'Паливо й матеріали',stat:'strength',bonus:16},
+  {name:'Геолог',effect:'Пошук ресурсів',stat:'mind',bonus:13},
+  {name:'Радист',effect:'Контакти й репутація',stat:'mind',bonus:14},
+  {name:'Учитель',effect:'Мораль загону',stat:'morale',bonus:14},
+  {name:'Священик',effect:'Мораль і дух',stat:'morale',bonus:16},
+  {name:'Торговець',effect:'Обмін ресурсами',stat:'mind',bonus:13},
+  {name:'Журналіст',effect:'Репутація й розвідка',stat:'morale',bonus:11},
+  {name:'Картограф',effect:'Місії й безпеку',stat:'mind',bonus:15},
+  {name:'Коваляр',effect:'Матеріали й патрони',stat:'strength',bonus:13}
+];
 const people=[
   {name:'МАРКО',role:'Лідер',hp:100,morale:82,strength:78,mind:86,job:'reserve',awayUntil:0,mission:null},
   {name:'Олена',role:'Лікарка',hp:88,morale:76,strength:58,mind:92,job:'medical',awayUntil:0,mission:null},
   {name:'Тарас',role:'Інженер',hp:76,morale:68,strength:84,mind:88,job:'workshop',awayUntil:0,mission:null},
   {name:'Соня',role:'Розвідниця',hp:92,morale:80,strength:72,mind:74,job:'scout',awayUntil:0,mission:null}
 ];
+const shuffledProfessions=[...professions].sort(()=>Math.random()-.5);
+people.forEach((p,i)=>p.profession=shuffledProfessions[i%shuffledProfessions.length]);
 const jobs={reserve:'У резерві',guard:'Охорона',food:'Збирання їжі',workshop:'Майстерня',medical:'Медицина',scout:'Розвідка'};
+function professionBonus(p,stat,job=''){
+  const prof=p.profession;
+  if(!prof)return 0;
+  let bonus=0;
+  if(prof.stat===stat)bonus+=prof.bonus;
+  const effect=prof.effect;
+  if(job==='guard'&&(effect.includes('Охорона')||effect.includes('Оборона')))bonus+=prof.bonus;
+  if(job==='food'&&(effect.includes('Їжі')||effect.includes('їжі')||effect.includes('Раціон')))bonus+=prof.bonus;
+  if(job==='workshop'&&(effect.includes('Майстерня')||effect.includes('Будівництво')||effect.includes('Матеріали')))bonus+=prof.bonus;
+  if(job==='medical'&&(effect.includes('Медицина')||effect.includes('Одужання')||effect.includes('Хвороби')))bonus+=prof.bonus;
+  if(job==='scout'&&(effect.includes('Розвідка')||effect.includes('репутація')||effect.includes('контакт')))bonus+=prof.bonus;
+  return bonus;
+}
+function effectiveStat(p,stat){return p[stat]+professionBonus(p,stat)}
+function missionProfessionBonus(p,mission){
+  const prof=p.profession;if(!prof)return 0;
+  let bonus=0;
+  if(mission.id==='mine'&&(/Шах|Геолог|Картограф|Інженер|Коваляр/.test(prof.name)))bonus+=.12;
+  if(mission.id==='shelter'&&(/Лікар|Хірург|Фармацевт|Парамедик/.test(prof.name)))bonus+=.16;
+  if(mission.id==='caravan'&&(/Розвід|Радист|Торгов|Журналіст|Священик/.test(prof.name)))bonus+=.14;
+  if(/Місії|безпеку|небезпеку/.test(prof.effect))bonus+=.08;
+  return bonus;
+}
 function gameTotalHours(){return (state.day-1)*24+state.hours}
 function isAway(p){return p.awayUntil>0 && p.awayUntil>gameTotalHours()}
 function awayTimeLabel(p){if(!isAway(p))return '';const remaining=p.awayUntil-gameTotalHours();const days=Math.floor(remaining/24);const hours=remaining%24;return ` · У МІСІЇ${days?` ${days}д`:''}${hours?` ${hours}год`:''}`}
@@ -1043,13 +1096,16 @@ function passDay(){
   state.morale=Math.max(0,state.morale-2);
   state.chaos=Math.min(100,state.chaos+2);
 
+  const cookBonus=people.reduce((sum,p)=>sum+(p.job==='reserve'||p.job==='food'?professionBonus(p,'mind','food'):0),0);
+  if(cookBonus){state.food=Math.min(100,state.food+Math.ceil(cookBonus/40));}
+
   people.forEach(p=>{
     if(p.hp<=0)return;
-    if(p.job==='guard'){state.chaos=Math.max(0,state.chaos-4);p.morale=Math.min(100,p.morale+(p.strength>=75?2:1));p.hp=Math.max(0,p.hp-1)}
-    if(p.job==='food'){state.foodStock+=Math.max(1,Math.floor(p.strength/35));p.hp=Math.max(0,p.hp-1)}
-    if(p.job==='workshop'){if(state.built.workshop){state.ammo+=2;state.resources++}else{state.ammo+=1};p.hp=Math.max(0,p.hp-1)}
-    if(p.job==='medical'){people.forEach(colonist=>colonist.hp=Math.min(100,colonist.hp+Math.max(2,Math.floor(p.mind/25))));state.disease=Math.max(0,state.disease-8)}
-    if(p.job==='scout'){state.reputation+=1;p.morale=Math.min(100,p.morale+2);p.hp=Math.max(0,p.hp-2)}
+    if(p.job==='guard'){const bonus=professionBonus(p,'strength','guard');state.chaos=Math.max(0,state.chaos-4-Math.floor(bonus/30));p.morale=Math.min(100,p.morale+(effectiveStat(p,'strength')>=75?2:1));p.hp=Math.max(0,p.hp-1)}
+    if(p.job==='food'){const bonus=professionBonus(p,'strength','food');state.foodStock+=Math.max(1,Math.floor(effectiveStat(p,'strength')/35)+Math.floor(bonus/30));p.hp=Math.max(0,p.hp-1)}
+    if(p.job==='workshop'){const bonus=professionBonus(p,'mind','workshop');if(state.built.workshop){state.ammo+=2+Math.floor(bonus/30);state.resources++}else{state.ammo+=1+Math.floor(bonus/40)};p.hp=Math.max(0,p.hp-1)}
+    if(p.job==='medical'){const bonus=professionBonus(p,'mind','medical');people.forEach(colonist=>colonist.hp=Math.min(100,colonist.hp+Math.max(2,Math.floor(effectiveStat(p,'mind')/25)+Math.floor(bonus/40))));state.disease=Math.max(0,state.disease-8-Math.floor(bonus/20))}
+    if(p.job==='scout'){const bonus=professionBonus(p,'mind','scout');state.reputation+=1+Math.floor(bonus/30);p.morale=Math.min(100,p.morale+2+Math.floor(bonus/30));p.hp=Math.max(0,p.hp-2)}
   });
 
   if(Math.random()<.28+state.day*.012)randomIncident();
@@ -1143,7 +1199,7 @@ const missions=[
 ];
 function missionSuccessChance(mission,selected){
   let chance=mission.id==='mine'?.68:mission.id==='shelter'?.48:.82;
-  selected.forEach(p=>{if(p.role==='Розвідниця')chance+=.12;if(p.role==='Інженер'&&mission.id==='mine')chance+=.12;if(p.role==='Лікарка'&&mission.id==='shelter')chance+=.12});
+  selected.forEach(p=>{if(p.role==='Розвідниця')chance+=.12;if(p.role==='Інженер'&&mission.id==='mine')chance+=.12;if(p.role==='Лікарка'&&mission.id==='shelter')chance+=.12;chance+=missionProfessionBonus(p,mission)});
   return Math.min(.95,chance);
 }
 function openMissions(){
@@ -1230,16 +1286,18 @@ function startBuilding(){
   if(!selected.length)return;
   const b=selectedBuilding;
   if(state.fuel<b.fuel||state.resources<b.resources){alert('НЕДОСТАТНЬО РЕСУРСІВ');return}
-  const returnHour=gameTotalHours()+b.hours;
+  const buildingBonus=selected.reduce((sum,p)=>{const prof=p.profession;return sum+(prof&&(/Будівництво|Інженер|Столярувальник|Механік/.test(prof.effect)||/Інженер|Столярувальник|Механік/.test(prof.name))?Math.max(1,Math.floor(prof.bonus/12)):0)},0);
+  const actualHours=Math.max(2,b.hours-buildingBonus);
+  const returnHour=gameTotalHours()+actualHours;
   state.fuel-=b.fuel;state.resources-=b.resources;
   selected.forEach(p=>{p.awayUntil=returnHour;p.mission=`будівництво: ${b.id}`;p.buildingId=b.id});
-  addLog(`${selected.map(p=>p.name).join(' і ')} розпочали будівництво «${b.id}» на ${b.hours} год.`);
+  addLog(`${selected.map(p=>p.name).join(' і ')} розпочали будівництво «${b.id}» на ${actualHours} год.${buildingBonus?' (бонус спеціальностей).':''}`);
   alert('БУДІВНИЦТВО РОЗПОЧАТО');
   document.getElementById('modal').classList.remove('show');buildingSelection=[];selectedBuilding=null;renderMembers();update();
 }
 function openColonists(){
   if(state.paused||state.ended)return;
-  const cards=people.map((p,i)=>`<article class="colonist-card ${p.hp<=0?'dead':''} ${isAway(p)?'away':''}"><div class="colonist-head"><strong>${p.name}</strong><span>${p.hp}% ЗДОР.</span></div><div class="colonist-stats"><div class="colonist-stat">СИЛА<b>${p.strength}</b></div><div class="colonist-stat">РОЗУМ<b>${p.mind}</b></div><div class="colonist-stat">ДУХ<b>${p.morale}</b></div></div><label for="job${i}" style="display:block;margin-bottom:4px;font-size:9px;color:#9ca8a1">РОЛЬ: ${p.role}${isAway(p)?' · У МІСІЇ':''}</label><select id="job${i}" data-person="${i}" ${p.hp<=0||isAway(p)?'disabled':''}>${Object.entries(jobs).map(([id,name])=>`<option value="${id}" ${p.job===id?'selected':''}>${name}</option>`).join('')}</select></article>`).join('');
+  const cards=people.map((p,i)=>`<article class="colonist-card ${p.hp<=0?'dead':''} ${isAway(p)?'away':''}"><div class="colonist-head"><strong>${p.name}</strong><span>${p.hp}% ЗДОР.</span></div><div class="colonist-stats"><div class="colonist-stat">СИЛА<b>${p.strength}</b></div><div class="colonist-stat">РОЗУМ<b>${p.mind}</b></div><div class="colonist-stat">ДУХ<b>${p.morale}</b></div></div><div class="colonist-profession" style="margin:7px 0;padding:7px;border-left:2px solid #a9bdaf;background:#1b2320"><small style="display:block;color:#9ca8a1;font-size:8px">СПЕЦІАЛЬНІСТЬ</small><strong style="display:block;font-size:11px">${p.profession.name}</strong><span style="display:block;font-size:9px;color:#c4d0c9">${p.profession.effect} · +${p.profession.bonus}% до ${p.profession.stat==='strength'?'сили':p.profession.stat==='mind'?'розуму':'духу'}</span></div><label for="job${i}" style="display:block;margin-bottom:4px;font-size:9px;color:#9ca8a1">${isAway(p)?'У МІСІЇ':''}</label><select id="job${i}" data-person="${i}" ${p.hp<=0||isAway(p)?'disabled':''}>${Object.entries(jobs).map(([id,name])=>`<option value="${id}" ${p.job===id?'selected':''}>${name}</option>`).join('')}</select></article>`).join('');
   document.getElementById('modal').innerHTML=`<div class="panel mission-panel"><h1>КОЛОНІСТИ</h1><p>Оберіть роботу для кожного вижившого. Призначення спрацьовує щодня без миттєвого витрачання часу.</p><div class="colonist-grid">${cards}</div><div class="mission-list" style="grid-template-columns:repeat(2,minmax(0,1fr))"><article class="mission-card"><h3>ПРОСИТЬ ПРИЙНЯТТЯ</h3><p>Підтримати репутацію загону й нейтральний контакт.</p><button class="goal" id="helpColonists">ПІДТРИМАТИ КОНТАКТ</button></article><article class="mission-card"><h3>ТОРГОВЕЛЬНА ЗУСТРІЧ</h3><p>Обміняти 4 одиниці їжі на 3 патрони.</p><button class="goal" id="tradeColonists" ${state.foodStock<4?'disabled':''}>ПРОВЕСТИ ОБМІН</button></article></div><button class="goal" id="closeColonists" style="margin-top:8px">ЗБЕРЕГТИ Й ПОВЕРНУТИСЯ</button></div>`;
   document.getElementById('modal').classList.add('show');
   document.querySelectorAll('.colonist-card select').forEach(select=>select.addEventListener('change',()=>{const i=Number(select.dataset.person);people[i].job=select.value;addLog(`${people[i].name}: призначено на «${jobs[select.value].toLowerCase()}».`);renderMembers()}));
